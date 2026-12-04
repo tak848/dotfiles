@@ -778,45 +778,45 @@ url = "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16
 url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/780739355"
 
 [[tools."aqua:DataDog/pup"]]
-version = "2.6.1"
+version = "3.0.0"
 backend = "aqua:DataDog/pup"
-specifiers = ["2.6.1"]
+specifiers = ["3.0.0"]
 unsupported_platforms = ["windows-x64"]
 
 [tools."aqua:DataDog/pup"."platforms.linux-arm64"]
-checksum = "sha256:12f929447ea809925a5b7c9e82b645c203a99a0e06b328b44aa463e4242ef629"
-url = "https://github.com/DataDog/pup/releases/download/v2.6.1/pup_2.6.1_Linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/DataDog/pup/releases/assets/773117082"
+checksum = "sha256:a2fb5a3817b91a86dfd68c12fe83558e2de69e0417447753f34c1a7e8df86766"
+url = "https://github.com/DataDog/pup/releases/download/v3.0.0/pup_3.0.0_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/DataDog/pup/releases/assets/828898365"
 provenance = "cosign"
 
 [tools."aqua:DataDog/pup"."platforms.linux-arm64-musl"]
-checksum = "sha256:12f929447ea809925a5b7c9e82b645c203a99a0e06b328b44aa463e4242ef629"
-url = "https://github.com/DataDog/pup/releases/download/v2.6.1/pup_2.6.1_Linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/DataDog/pup/releases/assets/773117082"
+checksum = "sha256:a2fb5a3817b91a86dfd68c12fe83558e2de69e0417447753f34c1a7e8df86766"
+url = "https://github.com/DataDog/pup/releases/download/v3.0.0/pup_3.0.0_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/DataDog/pup/releases/assets/828898365"
 provenance = "cosign"
 
 [tools."aqua:DataDog/pup"."platforms.linux-x64"]
-checksum = "sha256:784a862178cbb60ea1522acf5e459db199e7da763c46915641e0a5488cdb6f9c"
-url = "https://github.com/DataDog/pup/releases/download/v2.6.1/pup_2.6.1_Linux_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/DataDog/pup/releases/assets/773117108"
+checksum = "sha256:24a0dd80b098510b2949504857b7f976289a0d17e144ab65cb756e39aacdd3c6"
+url = "https://github.com/DataDog/pup/releases/download/v3.0.0/pup_3.0.0_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/DataDog/pup/releases/assets/828898400"
 provenance = "cosign"
 
 [tools."aqua:DataDog/pup"."platforms.linux-x64-musl"]
-checksum = "sha256:784a862178cbb60ea1522acf5e459db199e7da763c46915641e0a5488cdb6f9c"
-url = "https://github.com/DataDog/pup/releases/download/v2.6.1/pup_2.6.1_Linux_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/DataDog/pup/releases/assets/773117108"
+checksum = "sha256:24a0dd80b098510b2949504857b7f976289a0d17e144ab65cb756e39aacdd3c6"
+url = "https://github.com/DataDog/pup/releases/download/v3.0.0/pup_3.0.0_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/DataDog/pup/releases/assets/828898400"
 provenance = "cosign"
 
 [tools."aqua:DataDog/pup"."platforms.macos-arm64"]
-checksum = "sha256:89c991add481dd7442fe6b587b82f439d41ce48de35db935af98aa196c881cab"
-url = "https://github.com/DataDog/pup/releases/download/v2.6.1/pup_2.6.1_Darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/DataDog/pup/releases/assets/773117086"
+checksum = "sha256:927cd1355d84454b14e2da98f885fa167b296d484b296934bdd28be17f2b0428"
+url = "https://github.com/DataDog/pup/releases/download/v3.0.0/pup_3.0.0_Darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/DataDog/pup/releases/assets/828898370"
 provenance = "cosign"
 
 [tools."aqua:DataDog/pup"."platforms.macos-x64"]
-checksum = "sha256:0ae03d5b5b2cd1f31e4049577460c2a30255f6134ab6487f31a32a458be02583"
-url = "https://github.com/DataDog/pup/releases/download/v2.6.1/pup_2.6.1_Darwin_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/DataDog/pup/releases/assets/773117080"
+checksum = "sha256:d1d3b272cf49869e1c2e0e3fb8f780b7b30ae62dfdb98fa85b203de1a02f2238"
+url = "https://github.com/DataDog/pup/releases/download/v3.0.0/pup_3.0.0_Darwin_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/DataDog/pup/releases/assets/828898368"
 provenance = "cosign"
 
 [[tools."aqua:ajeetdsouza/zoxide"]]
