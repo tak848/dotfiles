@@ -365,7 +365,7 @@ dotfiles リポジトリ自体がカスタムマーケットプレイス (`tak84
 |-----------|---------|------|
 | `run_once_before_00-install-essentials.sh.tmpl` | 初回のみ | Homebrew, zinit, cursor-agent インストール |
 | `run_onchange_after_10-mise-install.sh.tmpl` | `config.toml` 変更時 | `mise install` |
-| `run_onchange_after_12-zsh-completions.sh.tmpl` | pup / task / temporal / gh / mise のバージョン変更時 | 各ツールの zsh 補完を `~/.local/share/zsh/completions/` に書き出して zcompile |
+| `run_onchange_after_12-zsh-completions.sh.tmpl` | pup / task / temporal / gh / mise のバージョン変更時（stdin が端末の apply のみ） | 各ツールの zsh 補完を `~/.local/share/zsh/completions/` に書き出して zcompile |
 | `run_onchange_after_15-azure-cli-python.sh.tmpl` | azure-cli / uv のバージョン変更時 | Azure CLI のランチャー（`libexec/bin/az`）の `PY_VER` が示す Python を uv で入れ、`AZ_PYTHON` が指すリンク `az-python` を張り替える |
 | `run_onchange_after_30-install-packages.sh.tmpl` | `packages.yaml` 変更時 | `brew install`（macOS） |
 | `run_onchange_after_40-generate-jsonnet.sh.tmpl` | jsonnet ファイル変更時 | jsonnet → JSON 生成（`~/.claude/settings.json`, `~/.gemini/antigravity-cli/{settings,mcp_config}.json`） |
@@ -374,6 +374,8 @@ dotfiles リポジトリ自体がカスタムマーケットプレイス (`tak84
 | `run_once_after_61-remove-misdeployed-files.sh.tmpl` | 初回のみ | `.chezmoiignore` の誤りで配布されていたファイル（`~/REVIEW.md`、配布先の jsonnet ソース等）を削除 |
 
 run_ スクリプトは、必要なツールが見つからないときや処理に失敗したときに非ゼロで終える。警告だけ出して exit 0 で抜けると chezmoi は成功として記録し、スクリプトの内容が変わるまで再実行しない。非ゼロで終えれば次の apply で再試行される。
+
+条件によって飛ばしたい run_ スクリプトも、同じ理由でスクリプトの中で判定して exit 0 しない。`.chezmoiignore` のテンプレートで外せば、その回は実行も state の記録もされず、条件が満たされた次の apply で実行される（chezmoi 2.74.0 の隔離環境で確認）。12 の zsh 補完は対話シェルでしか使わないので、stdin が端末でない apply（リモート環境で install.sh を流すとき等）では `stdinIsATTY` で外している。pup の補完の生成と zcompile に時間がかかり、リモート環境のセットアップがタイムアウトしていたため。CI の `chezmoi execute-template < <file>` では stdin がファイルなので `stdinIsATTY` は常に false で、`--stdinisatty` も 2.74.0 では効かない。そのため run_ スクリプトの中身を `stdinIsATTY` で分岐すると、CI の shellcheck と `zsh-startup.yaml` の補完生成が空の描画結果を相手にすることになる。
 
 ### Chezmoi ファイル命名規則
 

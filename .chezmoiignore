@@ -40,3 +40,13 @@ claude-plugins/**
 # run_onchange_after_45 がビルドしたバイナリの置き場
 .claude/bin
 .codex/bin
+
+# stdin が端末でない apply（リモート環境で install.sh を流すとき等）では、zsh の補完の生成
+# （run_onchange_after_12-zsh-completions.sh.tmpl）を飛ばす。補完は対話シェルでしか使わないのに、pup の補完は
+# 生成と zcompile に時間がかかり（手元で zcompile だけで 9 秒）、リモート環境のセットアップでここが走って
+# タイムアウトしていた。スクリプトは run_onchange_after_ と .tmpl を除いた名前で照合される。ignore した回は
+# 実行も state の記録もされないので、次に端末から apply したときに生成される。スクリプトの中で端末を見て
+# exit 0 すると、その回の中身で state が記録され、次にバージョンが変わるまで作られない。
+{{- if not stdinIsATTY }}
+12-zsh-completions.sh
+{{- end }}

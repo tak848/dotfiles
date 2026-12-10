@@ -21,6 +21,11 @@ set -euo pipefail
 #
 # 置き場所は XDG_CACHE_HOME ではなく XDG_DATA_HOME にしている。次にバージョンが変わるまで作り直さないので、
 # キャッシュとして消されると、それまで補完が無くなるため。
+{{- /*
+stdin が端末でない apply（リモート環境の install.sh 等）では、.chezmoiignore でこのスクリプトごと外している。
+その回は実行も記録もされないので、次に端末から apply したときに生成される。
+このコメントはテンプレートのコメントにして、描画結果（run_onchange の hash）を変えないようにしている。
+*/}}
 
 {{ template "path-setup.tmpl" . }}
 
