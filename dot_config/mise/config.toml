@@ -242,7 +242,7 @@ python = "3.13.18"
 "aqua:temporalio/cli" = "1.10.1"
 "aqua:jdx/usage" = { version = "7.4.0", lazy = true, lazy_bins = ["usage"] }
 # Datadog の AI エージェント向け CLI コンパニオン
-"aqua:DataDog/pup" = "2.6.1"
+"aqua:DataDog/pup" = "3.1.0"
 
 # ============================================
 # npm グローバルパッケージ
