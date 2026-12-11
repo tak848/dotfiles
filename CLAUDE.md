@@ -328,8 +328,11 @@ ccgate（`ccgate.libsonnet`）の判定は自然文のルールを LLM が読む
 | `~/.claude.json` | `modify_dot_claude.json` | chezmoi modify テンプレート（差分適用） |
 | `~/.codex/config.toml` | `dot_codex/modify_config.toml` | chezmoi modify テンプレート（差分適用） |
 | `~/.codex/ccgate.jsonnet` | `dot_codex/ccgate.jsonnet` | Codex PermissionRequest 補助判定ルール |
+| `~/.config/gh/config.yml` | `dot_config/private_gh/modify_private_config.yml` | chezmoi modify テンプレート（`expiring_credentials` の行だけ書き換え） |
 
-`~/.claude.json` と `~/.codex/config.toml` はツールが自動的に書き込むため、jsonnet で全体生成せず modify テンプレートで管理対象キーのみ差分適用する。
+`~/.claude.json`・`~/.codex/config.toml`・`~/.config/gh/config.yml` はツールが自動的に書き込むため、jsonnet で全体生成せず modify テンプレートで管理対象キーのみ差分適用する。
+
+`~/.config/gh/config.yml` は `expiring_credentials: enabled` だけを管理する。gh（2.103.0 から）の期限付きのトークン（手元ではアクセストークンが 8 時間で、refresh トークンで自動更新される）を、`gh auth login` に `--expiring` を付けなくても求めるため。既定は `disabled` で、付け忘れると期限の無いトークンを求める。`gh auth login --help` のとおり要求であって保証ではなく、実際に期限付きになるかは `gh auth status` の `Expiring token that gh refreshes automatically` で確かめる。refresh トークンがサーバーに拒否されると gh は保存したトークンを消すので、ログインが消えたら `gh auth login` をやり直す。gh が書いたコメントと並びを残すため、YAML として読み直さずにトップレベルの `expiring_credentials:` の行を書き換え、無ければ末尾に足す。`hosts.yml` など同じディレクトリのほかのファイルは管理しない。ディレクトリは `private_` で 0700、ファイルは 0600（gh が作ったときは 0751 / 0600）。
 
 確認なしで実行してよい MCP のツールは `.chezmoidata/mcp-auto-approve.yaml` にまとめてある。`dot_claude/settings.jsonnet` は `std.parseYaml(importstr ...)` で読んで `permissions.allow` を作り、`dot_codex/modify_config.toml` は chezmoi のテンプレートデータとして読んで `tools.<name>.approval_mode = "approve"` を作る。MCP サーバーがツールを改名すると古い名前は黙って効かなくなるので、ツール名は実際のサーバーが公開している名前に合わせる。
 
