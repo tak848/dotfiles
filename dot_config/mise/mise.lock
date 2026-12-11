@@ -3029,37 +3029,37 @@ backend = "go:golang.org/x/tools/gopls"
 specifiers = ["v0.24.0"]
 
 [[tools."http:grok"]]
-version = "1.0.96"
+version = "1.0.106"
 backend = "http:grok"
-specifiers = ["1.0.96"]
+specifiers = ["1.0.106"]
 
 [tools."http:grok"."platforms.linux-arm64"]
-checksum = "sha256:e44b17079643f56ea424c2f9f54c51f89a767d02769ee1b6a23571177e72a4ea"
-url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-1.0.96-linux-aarch64"
+checksum = "sha256:235612a56544557bef8cac1b4384a1c17e817df857e640f3f945a2d848fdec13"
+url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-1.0.106-linux-aarch64"
 
 [tools."http:grok"."platforms.linux-arm64-musl"]
-checksum = "sha256:e44b17079643f56ea424c2f9f54c51f89a767d02769ee1b6a23571177e72a4ea"
-url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-1.0.96-linux-aarch64"
+checksum = "sha256:235612a56544557bef8cac1b4384a1c17e817df857e640f3f945a2d848fdec13"
+url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-1.0.106-linux-aarch64"
 
 [tools."http:grok"."platforms.linux-x64"]
-checksum = "sha256:1b4b99dd057eed06065988c046f3045bb3da27f698cc9a2e5d1f934b08f5ea1f"
-url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-1.0.96-linux-x86_64"
+checksum = "sha256:73e6e0dcb737e85ead1f463073fae12662262493e4bbc4df5368042ae0bfa1cd"
+url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-1.0.106-linux-x86_64"
 
 [tools."http:grok"."platforms.linux-x64-musl"]
-checksum = "sha256:1b4b99dd057eed06065988c046f3045bb3da27f698cc9a2e5d1f934b08f5ea1f"
-url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-1.0.96-linux-x86_64"
+checksum = "sha256:73e6e0dcb737e85ead1f463073fae12662262493e4bbc4df5368042ae0bfa1cd"
+url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-1.0.106-linux-x86_64"
 
 [tools."http:grok"."platforms.macos-arm64"]
-checksum = "sha256:09f783e9e5e3049ffd177493e3ba89e7c9686dfac47bdc5000bdf205d6880531"
-url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-1.0.96-macos-aarch64"
+checksum = "sha256:3ee7ba24e3c1b8252882d5ccd4e30c3b0d0c245527266f81447a1ba20e80ae42"
+url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-1.0.106-macos-aarch64"
 
 [tools."http:grok"."platforms.macos-x64"]
-checksum = "sha256:8e338716666246545118ada68cfa4ead57c6b446b4164e0d6e7380f835322b8e"
-url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-1.0.96-macos-x86_64"
+checksum = "sha256:2dfc822e957803ccd70e5836fb74fef2b79f3aba4f232f333a6bfae631581644"
+url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-1.0.106-macos-x86_64"
 
 [tools."http:grok"."platforms.windows-x64"]
-checksum = "sha256:d2cc52def419b6b97ad4c68109dede2d0b187f879429eb37b432effe0711163e"
-url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-1.0.96-windows-x86_64.exe"
+checksum = "sha256:80d2bde377c06d205cabf823505a0f603321c3f1b5c19d728bba7d3ea39fd206"
+url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-1.0.106-windows-x86_64.exe"
 
 [[tools."http:op"]]
 version = "2.43.0"
