@@ -127,6 +127,47 @@ jobs:
           fi
           echo "shim はすべて実行ファイルに解決できます。"
 
+      # mise の lock が、.mise-bootstrap-version の mise の mise lock が書く内容になっているか。Setup mise は
+      # --locked で入れるので、lock が古い形式のままでも通る。lockfiles-and-checksums.yaml が失敗しても、
+      # 後から別の workflow（mise-bootstrap 等）が commit すると、先頭の commit には失敗が残らない。mise を
+      # 2026.12.6 に上げたとき（#1094）は、conda の lock を新しい形式に作り直す mise lock が失敗したまま merge され、
+      # 配布先の素の mise install が lock を全プラットフォーム分作り直そうとして落ちた。dry-run は既存の
+      # エントリを解き直さないので、conda-forge に新しい build が出ても結果は変わらない。mise.lock は
+      # 環境で結果が変わる既知の問題があるので、lockfiles-and-checksums.yaml と同じ Ubuntu だけで見る。
+      - name: Verify mise lockfiles are up to date
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # lockfiles-and-checksums.yaml の Regenerate lockfiles and checksums と同じ値（理由もそちらに書いた）
+          CONDA_OVERRIDE_OSX: "26.0"
+        run: |
+          # lockfiles-and-checksums.yaml と同じく、root と dot_config/mise でそれぞれ mise lock する。
+          # job の MISE_CONFIG_FILE（dot_config/mise/config.toml）を外し、ディレクトリから config を探させる
+          check() {
+            local dir="$1" raw out summary
+            if ! raw="$(cd "$dir" && env -u MISE_CONFIG_FILE mise lock --dry-run 2>&1)"; then
+              printf '%s\n' "$raw"
+              echo "Error: $dir の mise lock --dry-run が失敗しました。lockfiles-and-checksums.yaml でも同じく失敗するはずです。"
+              return 1
+            fi
+            # 色付けのエスケープシーケンスを落としてから照合する
+            out="$(printf '%s\n' "$raw" | sed 's/\x1b\[[0-9;]*m//g')"
+            summary="$(printf '%s\n' "$out" | grep -E '[0-9]+ of [0-9]+ platform entries would change' || true)"
+            if [ -z "$summary" ]; then
+              printf '%s\n' "$out"
+              echo "Error: $dir の mise lock --dry-run の出力に、変わるエントリの数の行がありません。mise の出力が変わった可能性があります。"
+              return 1
+            fi
+            echo "$dir: $summary"
+            if ! printf '%s\n' "$summary" | grep -qE '(^|[^0-9])0 of [0-9]+ platform entries would change'; then
+              printf '%s\n' "$out" | grep -vE '^mise lock |\(unchanged\)$'
+              echo "Error: $dir の lock が今の mise の mise lock の結果と一致しません。lockfiles-and-checksums.yaml が失敗していないか確認してください。"
+              return 1
+            fi
+          }
+          check .
+          check dot_config/mise
+
       - name: Go test & build
         run: |
           go test ./go/...

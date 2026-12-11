@@ -52,6 +52,12 @@ mise.lock は実行環境（macOS/Linux）によって結果が異なる[既知�
 - **CI の diff チェックからは除外**（`task check` は mise.lock を検証しない）
 - **mise.lock の更新は GitHub Actions ワークフロー（`lockfiles-and-checksums.yaml`）に任せる**
 
+### 配布先の mise install と lock の鮮度
+
+- 配布先の `run_onchange_after_10` は `mise install --locked` で入れる。lock の URL と checksum だけを使い、lock を書き換えない。素の `mise install` は、lock が今の mise の形式でなければ全ツール・全プラットフォーム分を作り直す（mise 2026.12.6 で `mise install conda:rsync` だけでも 424 件を lock し直すことを隔離環境で確認した）。mise 2026.12.6 では conda の lock の形式（`conda-packages` のキーに channel ごとの hash が付く）が変わり、Linux の配布先が macOS 向けの conda の依存を解けずに exit 1 になって、chezmoi apply が 10 で止まった（40 の `settings.json` が作られない）。lazy の install（shim からの初回の実行）は、形式の古い lock でも作り直さなかった。config の `locked = false` は対話で使う `mise use` 等のためにそのままにする
+- conda backend のツールの macOS 向けの依存を macOS 以外で解くと、mise が使う rattler は `__osx`（macOS の版）を 13.0 と仮定する（rattler の `default_mac_os_version`。既定ブランチのソースで確認し、mise 2026.12.6 が使う rattler_virtual_packages 8.1.8 の版では未確認）。conda-forge の今のパッケージは `__osx` が 13 以下だと rsync / mysql-client が解けず、14 以上で解ける（`CONDA_OVERRIDE_OSX` を変えて確認。どのパッケージが下限を上げたかは特定していない）。mise 2026.11.12 でも lock の無い状態からは同じく解けず、既存のエントリを使い回していただけだった。`lockfiles-and-checksums.yaml` と `ci.yaml` は `CONDA_OVERRIDE_OSX`（今は 26.0。この lock から入れる一番古い macOS 以下にする）を渡す。Mac の上で lock するときは実機の版が使われる
+- CI の `Verify mise lockfiles are up to date`（Ubuntu のみ）は、root と `dot_config/mise` で `mise lock --dry-run` を実行し、変わるエントリが 0 件でなければ失敗する。Setup mise は `--locked` で入れるので、形式の古い lock でも通る。`lockfiles-and-checksums.yaml` の失敗も、後から bot（mise-bootstrap 等）が commit すると先頭の commit には残らない。#1094 ではこの 2 つが重なり、lock の作り直しが失敗したまま merge された。dry-run は既存のエントリを解き直さない（作り直した lock に `CONDA_OVERRIDE_OSX=13.0` で dry-run しても 0 件だった）ので、conda-forge に新しい build が出ても結果は変わらない
+
 ### mise.lock の sidecar（lockfile revision 2 以降）
 
 mise 2026.9.7 で入った lockfile revision 2 以降、npm ツール（embedded aube）と pipx / pypi ツール（uv）の推移的依存を lockfile 横の `<置き場>/<backend-tool>/<version>/` に sidecar として書く。現在の lockfile は version 3。`mise.lock` にはそのパスと digest だけが入り、sidecar が無いと `mise install` は失敗する。ワークフローもタスクも既存の lockfile を残して `mise lock` し、変更のない依存グラフを再利用する。全削除して作り直すと `uv.lock` の `exclude-newer` が実行時刻に変わり、digest も変わって無関係な Renovate PR 間で競合する。full `mise lock` は削除済みツールと旧バージョンを自動で整理するので、事前削除は不要。
@@ -364,7 +370,7 @@ dotfiles リポジトリ自体がカスタムマーケットプレイス (`tak84
 | スクリプト | トリガー | 処理 |
 |-----------|---------|------|
 | `run_once_before_00-install-essentials.sh.tmpl` | 初回のみ | Homebrew, zinit, cursor-agent インストール |
-| `run_onchange_after_10-mise-install.sh.tmpl` | `config.toml` 変更時 | `mise install` |
+| `run_onchange_after_10-mise-install.sh.tmpl` | `config.toml` 変更時 | `mise install --locked`（lock を書き換えない） |
 | `run_onchange_after_12-zsh-completions.sh.tmpl` | pup / task / temporal / gh / mise のバージョン変更時（stdin が端末の apply のみ） | 各ツールの zsh 補完を `~/.local/share/zsh/completions/` に書き出して zcompile |
 | `run_onchange_after_15-azure-cli-python.sh.tmpl` | azure-cli / uv のバージョン変更時 | Azure CLI のランチャー（`libexec/bin/az`）の `PY_VER` が示す Python を uv で入れ、`AZ_PYTHON` が指すリンク `az-python` を張り替える |
 | `run_onchange_after_30-install-packages.sh.tmpl` | `packages.yaml` 変更時 | `brew install`（macOS） |
@@ -392,7 +398,7 @@ run_ スクリプトは、必要なツールが見つからないときや処理
 
 | ワークフロー | トリガー | 処理 |
 |-------------|---------|------|
-| `ci.yaml` | push | ツールの導入確認、Go のテストと lint（gofmt / golangci-lint、設定は `.golangci.yml`）、シェルスクリプト・描画した run_ スクリプト・workflow の lint（shellcheck / actionlint）、zsh の構文（macOS のみ）、jsonnet の評価、`task check`（自動生成ファイルの diff）、chezmoi テンプレートの描画 |
+| `ci.yaml` | push | ツールの導入確認、mise の lock が今の mise の `mise lock` の結果と一致するか（Ubuntu のみ）、Go のテストと lint（gofmt / golangci-lint、設定は `.golangci.yml`）、シェルスクリプト・描画した run_ スクリプト・workflow の lint（shellcheck / actionlint）、zsh の構文（macOS のみ）、jsonnet の評価、`task check`（自動生成ファイルの diff）、chezmoi テンプレートの描画 |
 | `lockfiles-and-checksums.yaml` | push（`.mise.toml` / `.mise-bootstrap-version` / `dot_config/mise/config.toml` 変更時、`main` / `lazy-lock-update` ブランチを除く） | `mise lock`（ルート + `dot_config/mise/`）→ `fill-lockfile-checksums.sh` を Renovate PR ブランチへ commit |
 | `mise-bootstrap.yaml` | push（`.mise-bootstrap-version` 変更時） | `mise generate bootstrap` |
 | `lazy-lock.yaml` | nvim 設定変更 / 週次 cron | Lazy.nvim lockfile 更新（PR 作成 or Renovate PR へコミット） |
