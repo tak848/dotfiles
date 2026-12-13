@@ -136,8 +136,9 @@
     {
       // mise.lock の更新は CI 側の lockfiles-and-checksums.yaml ワークフローに任せる。
       // 以前は、Mend Cloud の allowedEnv / allowedCommands に MISE_TRUSTED_CONFIG_PATHS も `mise trust` も無く、
-      // Renovate の mise lock が trust エラーで毎回失敗していた。今の Renovate は safe mode（MISE_SAFE=1）で
-      // mise lock を実行でき、#1088 では root の mise.lock を書いた。それでも、ワークフローがしている
+      // Renovate の mise lock が trust エラーで毎回失敗していた。#1088 では、Renovate の mise lock は trust エラーに
+      // ならずに root の mise.lock を書いた（今の Renovate のソースは、対応する mise なら MISE_SAFE=1 で実行する）。
+      // それでも、ワークフローがしている
       // CONDA_OVERRIDE_OSX・sidecar の移設（relocate-mise-sidecars.sh）・checksum の補完は Renovate ではできないので、
       // 作らせない。
       description: "Skip mise lockfile artifact update on Mend Cloud (handled by lockfiles-and-checksums.yaml)",
