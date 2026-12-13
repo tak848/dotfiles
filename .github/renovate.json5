@@ -135,10 +135,11 @@
     },
     {
       // mise.lock の更新は CI 側の lockfiles-and-checksums.yaml ワークフローに任せる。
-      // Mend Cloud の allowedEnv (BUN_*, GO*, GRADLE_OPTS, RUSTC_BOOTSTRAP, PNPM_WORKERS,
-      // PNPM_MAX_WORKERS) と allowedCommands (git add --all / git reset / pwd) には
-      // MISE_TRUSTED_CONFIG_PATHS も `mise trust` も含まれず、Renovate の mise
-      // post-update artifact 生成が trust エラーで毎回失敗するため、警告を抑止する。
+      // 以前は、Mend Cloud の allowedEnv / allowedCommands に MISE_TRUSTED_CONFIG_PATHS も `mise trust` も無く、
+      // Renovate の mise lock が trust エラーで毎回失敗していた。今の Renovate は safe mode（MISE_SAFE=1）で
+      // mise lock を実行でき、#1088 では root の mise.lock を書いた。それでも、ワークフローがしている
+      // CONDA_OVERRIDE_OSX・sidecar の移設（relocate-mise-sidecars.sh）・checksum の補完は Renovate ではできないので、
+      // 作らせない。
       description: "Skip mise lockfile artifact update on Mend Cloud (handled by lockfiles-and-checksums.yaml)",
       matchManagers: ["mise"],
       skipArtifactsUpdate: true,
@@ -151,6 +152,33 @@
       description: "Skip mise lockfile artifact update for every dependency in mise config files",
       matchFileNames: [".mise.toml", "dot_config/mise/config.toml"],
       skipArtifactsUpdate: true,
+    },
+    // 上の 2 つの規則だけでは足りない。Renovate は、branch に入る更新が全部 skipArtifactsUpdate のときだけ
+    // artifact を作らず、1 つでも外れると branch の全部の package file で作る（docs の skipArtifactsUpdate の note）。
+    // group:allNonMajor の一括 PR には mise の config の更新と、go.mod・workflow の更新が同居するので、
+    // mise の artifact が作られて `mise lock aws/aws-cli` で落ちていた（#1088 の renovate/artifacts）。
+    // 同居しうる更新のうち artifact が要らないものにも skip を付け、要るもの（Go のモジュール）は別の PR に分ける。
+    {
+      description: "github-actions: .github/workflows/actions.lock を使っていないので artifact は作られない",
+      matchManagers: ["github-actions"],
+      skipArtifactsUpdate: true,
+    },
+    {
+      description: "regex manager: artifact の処理を持たない",
+      matchManagers: ["custom.regex"],
+      skipArtifactsUpdate: true,
+    },
+    {
+      description: "go.mod の go / toolchain の行: 版を変えても go.sum は変わらないので artifact は要らない",
+      matchManagers: ["gomod"],
+      matchDepTypes: ["golang", "toolchain"],
+      skipArtifactsUpdate: true,
+    },
+    {
+      description: "Go のモジュール: go.sum の更新に artifact が要るので、mise の config の更新と同じ PR にしない",
+      matchManagers: ["gomod"],
+      matchDepTypes: ["require", "indirect", "replace", "tool"],
+      groupName: "go modules",
     },
     {
       // mise 本体（.mise-bootstrap-version）の更新は lockfiles-and-checksums.yaml の mise lock の版も変える。
