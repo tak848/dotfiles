@@ -108,7 +108,9 @@ jobs:
             echo "$out"
             exit 1
           fi
-          if printf '%s\n' "$out" | grep -qE 'invalid lazy shim declaration|lazy_bins'; then
+          # grep -q は一致した時点で抜けるので、pipe で渡すと書き手が SIGPIPE で落ち、pipefail のもとでは一致しても
+          # 失敗になりうる（shellcheck 0.12.0 の SC2337）。here-string で渡す
+          if grep -qE 'invalid lazy shim declaration|lazy_bins' <<< "$out"; then
             echo "$out"
             echo "Error: lazy = true のツールの宣言が不正です。dot_config/mise/config.toml の lazy_bins を確認してください。"
             exit 1
@@ -159,7 +161,7 @@ jobs:
               return 1
             fi
             echo "$dir: $summary"
-            if ! printf '%s\n' "$summary" | grep -qE '(^|[^0-9])0 of [0-9]+ platform entries would change'; then
+            if ! grep -qE '(^|[^0-9])0 of [0-9]+ platform entries would change' <<< "$summary"; then
               printf '%s\n' "$out" | grep -vE '^mise lock |\(unchanged\)$'
               echo "Error: $dir の lock が今の mise の mise lock の結果と一致しません。lockfiles-and-checksums.yaml が失敗していないか確認してください。"
               return 1
