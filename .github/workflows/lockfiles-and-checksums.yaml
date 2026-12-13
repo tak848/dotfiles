@@ -76,9 +76,17 @@ jobs:
       # 依存グラフの無いエントリを書く。この step は成功したまま、CI の mise install が
       # "has no uv dependency graph" で落ちる。既存の依存グラフは再利用されるので、表に出るのは
       # snowflake-cli の版が変わったときだけ。
+      #
+      # conda backend のツール（rsync / mysql-client）は、プラットフォームごとに依存を conda の solver で解く。
+      # macOS 向けを macOS 以外で解くとき、mise が使う rattler は __osx（macOS の版）を 13.0 と仮定する。
+      # conda-forge の今のパッケージは __osx が 13 以下だと解けず（14 以上で解ける）、この step は
+      # "failed to solve rsync for macos-arm64" で落ちる。CONDA_OVERRIDE_OSX で、この lock から入れる一番古い
+      # macOS（CI の macos-latest の macos-26。手元の Mac はそれより新しい）を渡す。ci.yaml の
+      # Verify mise lockfiles are up to date と同じ値にする。
       - name: Regenerate lockfiles and checksums
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          CONDA_OVERRIDE_OSX: "26.0"
         run: |
           set -euo pipefail
           mise lock
