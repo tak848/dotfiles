@@ -149,7 +149,6 @@ func TestHints(t *testing.T) {
 		{"quoted esac pattern", `case x in "esac") :;; npm) :;; esac`, nil},
 		{"env split string quoted value", `env -S '-u "FOO npm" echo ok'`, nil},
 		{"env split string separator escape", `env -S '-u FOO\_echo npm test'`, nil},
-		{"line continuation in heredoc terminator", "cat <<EOF\nE\\\nOF\necho '$(npm test)'", nil},
 		{"arithmetic expansion", "npm=2; echo $((npm + 1))", nil},
 		{"arithmetic in double quotes", `echo "$((npm + 1))"`, nil},
 		{"arithmetic command", "(( npm + 1 ))", nil},
@@ -163,6 +162,11 @@ func TestHints(t *testing.T) {
 		{"escaped command name", `np\m install`, []string{"npm"}},
 		// POSIX は "$(" と "(" を空白で分けるよう求めており、くっつけると算術式として読まれて解析できない
 		{"unspaced subshell in substitution", "echo $((npm test); echo x)", nil},
+		// bash・zsh・dash は行継続でつないだ E\ + OF を heredoc の終端として読み、次の行をコマンドにする（引用の中なので
+		// npm は出ない）。mvdan.cc/sh は終端の行の行継続をつながない。3.14 までは終わらない heredoc として解析に
+		// 失敗して何も返さず、3.15.0 からは入力の終わりで heredoc を閉じるので、次の行の $(npm test) を heredoc の
+		// 本文の展開として拾う。bash とは違う結果だが、mvdan.cc/sh の挙動が変わったら気づけるように置いておく
+		{"line continuation in heredoc terminator", "cat <<EOF\nE\\\nOF\necho '$(npm test)'", []string{"npm"}},
 
 		{"unbalanced quote", `echo "npm install`, nil},
 		{"unbalanced substitution", "echo $(npm ls", nil},
