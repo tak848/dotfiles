@@ -2757,6 +2757,53 @@ checksum = "sha256:a59672ed02fd5e785a4ff89a70890955a958015867995c1079023d3fbc664
 url = "https://github.com/git-ecosystem/git-credential-manager/releases/download/v3.0.2/gcm-osx-x64-3.0.2.tar.gz"
 url_api = "https://api.github.com/repos/git-ecosystem/git-credential-manager/releases/assets/677977298"
 
+[[tools."github:github/gh-pr-artifact"]]
+version = "0.5.1"
+backend = "github:github/gh-pr-artifact"
+specifiers = ["v0.5.1"]
+
+[tools."github:github/gh-pr-artifact"."platforms.linux-arm64"]
+checksum = "sha256:f4baf31594981adeaeb0e0dabeb606382feb15697ee1dbe72c29ea3105227d21"
+checksum_source = "mise-versions"
+url = "https://github.com/github/gh-pr-artifact/releases/download/v0.5.1/linux-arm64"
+url_api = "https://api.github.com/repos/github/gh-pr-artifact/releases/assets/863122090"
+
+[tools."github:github/gh-pr-artifact"."platforms.linux-arm64-musl"]
+checksum = "sha256:f4baf31594981adeaeb0e0dabeb606382feb15697ee1dbe72c29ea3105227d21"
+checksum_source = "mise-versions"
+url = "https://github.com/github/gh-pr-artifact/releases/download/v0.5.1/linux-arm64"
+url_api = "https://api.github.com/repos/github/gh-pr-artifact/releases/assets/863122090"
+
+[tools."github:github/gh-pr-artifact"."platforms.linux-x64"]
+checksum = "sha256:36d2307fb991d3752eb6c87ccfde1911288eb20faa1062cfdc5dc1a62990e126"
+checksum_source = "mise-versions"
+url = "https://github.com/github/gh-pr-artifact/releases/download/v0.5.1/linux-amd64"
+url_api = "https://api.github.com/repos/github/gh-pr-artifact/releases/assets/863122088"
+
+[tools."github:github/gh-pr-artifact"."platforms.linux-x64-musl"]
+checksum = "sha256:36d2307fb991d3752eb6c87ccfde1911288eb20faa1062cfdc5dc1a62990e126"
+checksum_source = "mise-versions"
+url = "https://github.com/github/gh-pr-artifact/releases/download/v0.5.1/linux-amd64"
+url_api = "https://api.github.com/repos/github/gh-pr-artifact/releases/assets/863122088"
+
+[tools."github:github/gh-pr-artifact"."platforms.macos-arm64"]
+checksum = "sha256:2d78a22ed0d7ce54cf41495dc85196adc9649d4f31ee0d98555288acbb0d110e"
+checksum_source = "mise-versions"
+url = "https://github.com/github/gh-pr-artifact/releases/download/v0.5.1/darwin-arm64"
+url_api = "https://api.github.com/repos/github/gh-pr-artifact/releases/assets/863122018"
+
+[tools."github:github/gh-pr-artifact"."platforms.macos-x64"]
+checksum = "sha256:428b8d13ba2583bf202948091ce53803c68335eb7e1c5ffd25ec3e4a0a9c60e0"
+checksum_source = "mise-versions"
+url = "https://github.com/github/gh-pr-artifact/releases/download/v0.5.1/darwin-amd64"
+url_api = "https://api.github.com/repos/github/gh-pr-artifact/releases/assets/863122020"
+
+[tools."github:github/gh-pr-artifact"."platforms.windows-x64"]
+checksum = "sha256:b53c5eb1054487aa79127e7f570f8dbeceb175eb2cba681ee136ae1cd3a983d0"
+checksum_source = "mise-versions"
+url = "https://github.com/github/gh-pr-artifact/releases/download/v0.5.1/windows-amd64.exe"
+url_api = "https://api.github.com/repos/github/gh-pr-artifact/releases/assets/863122154"
+
 [[tools."github:google-antigravity/antigravity-cli"]]
 version = "1.5.30"
 backend = "github:google-antigravity/antigravity-cli"
