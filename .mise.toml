@@ -22,6 +22,10 @@ pnpm = "12.29.0"
 # ci.yaml の lint で使う（actionlint は workflow の run: を shellcheck にかける）
 "aqua:rhysd/actionlint" = "1.7.12"
 "aqua:koalaman/shellcheck" = "0.12.0"
+# .github/workflows/actions.lock の生成と ci.yaml の検証で使う。gh の extension（gh extension install）ではなく
+# mise で入れて、mise.lock に checksum を残す。単体の実行ファイルとして gh-actions-lock で呼ぶ。
+# Renovate が actions.lock を作り直すときの版（.github/renovate.json5 の constraints.ghActionsLock）とそろえる
+"aqua:github/gh-actions-lock" = "0.5.1"
 
 # install.sh からの bootstrap で使う。dot_config/mise/config.toml と揃える
 "aqua:twpayne/chezmoi" = "2.75.0"
