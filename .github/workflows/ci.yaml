@@ -284,3 +284,14 @@ jobs:
           for dir in claude-plugins/*/; do
             claude plugin validate "$dir"
           done
+
+      # mod（hooks/hooks.json の modules で読み込むプラグイン）の *.test.ts / *.test.tsx を、
+      # Claude Code のエンジンの上で実行する。結果は OS に依存しないので Ubuntu だけで実行する。
+      - name: Test Claude Code mods
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          for dir in claude-plugins/*/; do
+            if [ -n "$(find "$dir" \( -name '*.test.ts' -o -name '*.test.tsx' \) -print -quit)" ]; then
+              claude plugin test "$dir"
+            fi
+          done

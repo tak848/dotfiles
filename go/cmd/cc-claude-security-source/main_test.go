@@ -221,6 +221,8 @@ func TestInstallScriptWithFakeClaude(t *testing.T) {
 		"plugin update aws-knowledge@tak848-plugins",
 		"plugin install context7@tak848-plugins",
 		"plugin update context7@tak848-plugins",
+		"plugin install agent-row@tak848-plugins",
+		"plugin update agent-row@tak848-plugins",
 		install,
 		update,
 	}

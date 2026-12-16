@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json/v2"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -63,14 +64,7 @@ func fullData() *Data {
 		Level string `json:"level"`
 	}{Level: "high"}
 	d.Thinking.Enabled = true
-	d.PromptCache = &struct {
-		Warm            bool     `json:"warm"`
-		CachingObserved bool     `json:"caching_observed"`
-		TTL             string   `json:"ttl"`
-		ExpiresAt       *float64 `json:"expires_at"`
-		Misses          float64  `json:"misses"`
-		HitRatio        *float64 `json:"hit_ratio"`
-	}{Warm: true, CachingObserved: true, TTL: "1h", Misses: 2, HitRatio: ptr(0.91)}
+	d.PromptCache = &PromptCache{Warm: true, CachingObserved: true, TTL: "1h", Misses: 2, HitRatio: ptr(0.91)}
 	d.RateLimits = &struct {
 		FiveHour   *Window `json:"five_hour"`
 		SevenDay   *Window `json:"seven_day"`
@@ -100,9 +94,22 @@ func TestRenderModelLine(t *testing.T) {
 		wantContain []string
 		wantAbsent  []string
 	}{
+		// auto-compact が無効だと used_percentage は context window に対する
+		// 割合なので、閾値は context window と同じになり、2 つ目の割合は出さない。
 		"full": {
 			mutate:      func(*Data) {},
 			wantContain: []string{"[Opus·high]", "⎇ feat-x", "25%", "(250k/1000k)"},
+			wantAbsent:  []string{" of "},
+		},
+		// 2.1.346 の実機で 1M の model（auto = 400K）から来た値。
+		"auto_compact_window": {
+			mutate: func(d *Data) {
+				d.ContextWindow.UsedPercentage = ptr(23.0)
+				d.ContextWindow.CurrentUsage.InputTokens = 2
+				d.ContextWindow.CurrentUsage.CacheCreationInputTokens = 22_478
+				d.ContextWindow.CurrentUsage.CacheReadInputTokens = 71_172
+			},
+			wantContain: []string{"23%", "(93k/400k)", "· 9% of 1000k"},
 		},
 		"no_effort": {
 			mutate:      func(d *Data) { d.Effort = nil },
@@ -138,10 +145,11 @@ func TestRenderModelLine(t *testing.T) {
 			wantContain: []string{"--%", "▏"},
 			wantAbsent:  []string{"0%"},
 		},
-		// current_usage が null のときに 0k と出すと嘘になるので伏せる。
+		// current_usage が null のときに 0k と出すと嘘になるので伏せる。閾値も
+		// トークン数から逆算するので分からない。
 		"usage_null": {
 			mutate:      func(d *Data) { d.ContextWindow.CurrentUsage = nil },
-			wantContain: []string{"(--k/1000k)"},
+			wantContain: []string{"(--k/--k)", "· --% of 1000k"},
 		},
 		"no_worktree": {
 			mutate:     func(d *Data) { d.Workspace.GitWorktree = "" },
@@ -160,7 +168,7 @@ func TestRenderModelLine(t *testing.T) {
 			got := renderModelLine(d, 120)
 			checkLine(t, got, 120)
 			for _, want := range tt.wantContain {
-				if !strings.Contains(got, want) {
+				if !strings.Contains(stripANSI(got), want) {
 					t.Errorf("renderModelLine() = %q, want it to contain %q", got, want)
 				}
 			}
@@ -215,6 +223,29 @@ func TestRenderCostLine(t *testing.T) {
 		"no_misses": {
 			mutate:      func(d *Data) { d.PromptCache.Misses = 0 },
 			wantContain: []string{"miss0"},
+		},
+		"miss_cause": {
+			mutate: func(d *Data) {
+				d.PromptCache.LastMissCause = &struct {
+					Causes []string `json:"causes"`
+				}{Causes: []string{"tools_changed", "system_prompt_changed"}}
+			},
+			wantContain: []string{"miss2(tools+system)"},
+		},
+		// 型定義に無い値でも落とさず、_changed を外して出す。
+		"miss_cause_unknown": {
+			mutate: func(d *Data) {
+				d.PromptCache.LastMissCause = &struct {
+					Causes []string `json:"causes"`
+				}{Causes: []string{"new_thing_changed"}}
+			},
+			wantContain: []string{"miss2(new_thing)"},
+		},
+		// 原因を特定できなかったミスでは last_miss_cause が null になる。
+		"miss_cause_null": {
+			mutate:      func(*Data) {},
+			wantContain: []string{"miss2"},
+			wantAbsent:  []string{"miss2("},
 		},
 		"no_rate_limits": {
 			mutate:      func(d *Data) { d.RateLimits = nil },
@@ -452,6 +483,70 @@ func TestDecodeAcceptsFractionalNumbers(t *testing.T) {
 	}
 	if d.PR == nil || int(d.PR.Number) != 1234 {
 		t.Error("fractional pr.number should decode")
+	}
+}
+
+// TestCompactWindow は整数に丸められた used_percentage から auto-compact の
+// 閾値を推定できることを確かめる。四捨五入と切り捨てのどちらで丸められても、
+// 切りのよい本来の閾値に当たる必要がある。
+func TestCompactWindow(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		tokens, pct, size float64
+		want              float64
+		wantOK            bool
+	}{
+		// 2.1.346 の実機で 1M の model から来た値（93,652 トークンで 23%）。
+		"auto_400k":            {tokens: 93_652, pct: 23, size: 1_000_000, want: 400_000, wantOK: true},
+		"auto_400k_late":       {tokens: 300_000, pct: 75, size: 1_000_000, want: 400_000, wantOK: true},
+		"auto_400k_round_half": {tokens: 30_000, pct: 8, size: 1_000_000, want: 400_000, wantOK: true}, // 7.5 を四捨五入
+		"auto_400k_floor":      {tokens: 30_000, pct: 7, size: 1_000_000, want: 400_000, wantOK: true}, // 7.5 を切り捨て
+		"autocompact_500k":     {tokens: 123_456, pct: 25, size: 1_000_000, want: 500_000, wantOK: true},
+		"autocompact_450k":     {tokens: 200_000, pct: 44, size: 1_000_000, want: 450_000, wantOK: true},
+		"autocompact_350k":     {tokens: 105_000, pct: 30, size: 1_000_000, want: 350_000, wantOK: true},
+		// auto-compact が無効なら context window に対する割合なので、閾値は
+		// context window になり、それより大きくはならない。
+		"disabled_1m":   {tokens: 250_000, pct: 25, size: 1_000_000, want: 1_000_000, wantOK: true},
+		"disabled_200k": {tokens: 50_000, pct: 25, size: 200_000, want: 200_000, wantOK: true},
+		// 小数で来たら丸められていないので、そのまま割る。
+		"fractional": {tokens: 93_652, pct: 23.413, size: 1_000_000, want: 400_000, wantOK: true},
+		"no_tokens":  {tokens: 0, pct: 23, size: 1_000_000, wantOK: false},
+		"usage_null": {tokens: -1, pct: 23, size: 1_000_000, wantOK: false},
+		"zero_pct":   {tokens: 10_000, pct: 0, size: 1_000_000, wantOK: false},
+		// 閾値を超えて続いた session で 100 に止められていると、逆算した分母が
+		// トークン数に付いて動くので推定しない。
+		"past_threshold": {tokens: 520_000, pct: 100, size: 1_000_000, wantOK: false},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, ok := compactWindow(tt.tokens, tt.pct, tt.size)
+			if ok != tt.wantOK {
+				t.Fatalf("compactWindow(%v, %v, %v) ok = %v, want %v", tt.tokens, tt.pct, tt.size, ok, tt.wantOK)
+			}
+			if ok && math.Abs(got-tt.want) > 500 {
+				t.Errorf("compactWindow(%v, %v, %v) = %v, want %v", tt.tokens, tt.pct, tt.size, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestDecodeLastMissCause は last_miss_cause を docs の JSON の形で読めることを
+// 確かめる。causes 以外の数（tools_added など）が並んでいても落ちない。
+func TestDecodeLastMissCause(t *testing.T) {
+	t.Parallel()
+
+	const input = `{"prompt_cache": {"caching_observed": true, "misses": 2,
+		"last_miss_cause": {"causes": ["tools_changed"], "tools_added": 2, "tools_removed": 0},
+		"miss_causes": {"tools_changed": 2}}}`
+
+	var d Data
+	if err := json.Unmarshal([]byte(input), &d); err != nil {
+		t.Fatalf("Unmarshal() error = %v", err)
+	}
+	if got := missCause(d.PromptCache); got != "tools" {
+		t.Errorf("missCause() = %q, want %q", got, "tools")
 	}
 }
 

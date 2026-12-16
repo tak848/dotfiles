@@ -9,6 +9,10 @@ set -euo pipefail
 # {{ include "claude-plugins/golance/.lsp.json" | sha256sum }}
 # {{ include "claude-plugins/context7/.claude-plugin/plugin.json" | sha256sum }}
 # {{ include "claude-plugins/context7/.mcp.json" | sha256sum }}
+# {{ include "claude-plugins/agent-row/.claude-plugin/plugin.json" | sha256sum }}
+# {{ include "claude-plugins/agent-row/hooks/hooks.json" | sha256sum }}
+# {{ include "claude-plugins/agent-row/hooks/register.ts" | sha256sum }}
+# {{ include "claude-plugins/agent-row/hooks/body.ts" | sha256sum }}
 # {{ include "go/cmd/cc-claude-security-source/main.go" | sha256sum }}
 # {{ include "go/cmd/cc-claude-security-source/transform.go" | sha256sum }}
 # プラグイン定義が変更された時に marketplace の登録・更新と plugin install を実行する
@@ -39,7 +43,7 @@ claude plugin marketplace update tak848-plugins
 # install は導入済みなら何もしない（exit 0）ので、中身の変更は update で取り込む。marketplace.json に
 # version を書かず、Claude Code がマーケットプレイスの commit SHA を version にするので、update が
 # 新しい commit を検出する。このマーケットプレイスは auto-update が既定で無効なのでここで呼ぶ。
-for plugin in aws-knowledge context7; do
+for plugin in aws-knowledge context7 agent-row; do
     claude plugin install "${plugin}@tak848-plugins"
     claude plugin update "${plugin}@tak848-plugins"
 done
