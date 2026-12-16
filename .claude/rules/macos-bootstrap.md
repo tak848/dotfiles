@@ -22,7 +22,7 @@ macOS の Homebrew の formula / cask と macOS の設定（`defaults write` 相
 - 30 は `.chezmoiignore` で、macOS で stdin が端末のときだけ実行する。pkg の cask（multipass）、/opt/homebrew が無いときの prefix の作成、Command Line Tools のインストールが sudo を使い、端末が無いと mise はパスワードを待たずに失敗するため（公式 docs の bootstrap/packages の Root privileges and sudo）。install.sh を流す自動のセットアップでは外れ、外した回は実行も記録もされないので、次に Mac の端末から apply したときに実行される（12 の zsh 補完と同じ。CLAUDE.md の run_ スクリプトの節）
 - `apply` は入っていないものを入れる。最新版への更新は `mise bootstrap packages upgrade` を手で実行する。`auto_updates` の cask（ghostty など）はアプリが自分で更新する
 - 宣言から消しても入っているものは消えない。`mise bootstrap packages prune` は宣言に無い formula を、Homebrew が入れたものも含めて消すので、30 では使わない。使うなら `--dry-run` で中身を確かめる
-- formula も cask も Homebrew は最新版しか配らないので、版は固定できず値は `"latest"` にする。mise.lock の docs に bootstrap の記述は無く、lock で固定する仕組みは見当たらない
+- formula も cask も Homebrew は最新版しか配らないので、版は固定できず値は `"latest"` にする。値に版を書くと、別の版が入っている間 `status` は `version mismatch` を出し、`apply` と `upgrade` は警告を出して飛ばす（公式 docs の bootstrap/packages/brew と brew-cask の Version pins）。mise.lock の docs に bootstrap の記述は無く、mise 2026.12.8 の `crates/mise-system-packages` にも mise.lock を読み書きする箇所は無い（lock の語が出るのはファイルの排他ロックだけ）
 
 ## Homebrew が入れたものとの関係
 
@@ -35,6 +35,7 @@ macOS の Homebrew の formula / cask と macOS の設定（`defaults write` 相
 
 - Homebrew の API のメタデータを公開していない tap（`manaflow-ai/cmux`、`nikitabobko/tap`）の cask は、mise が tap の Ruby の定義を評価して読む。Ruby 3 以上が要り、PATH 上の ruby（mise の shim は除く）、mise の config の ruby、の順に探し、どちらも無ければ mise が ruby を入れる（mise 2026.12.8 の `crates/mise-system-packages/src/brew/tap.rs` の `ruby_for_metadata` と `src/system/packages_host.rs` の `provision_ruby`）。macOS の /usr/bin/ruby は 2.6 で使えない。mise 2026.12.8 のソースと docs に Homebrew の portable Ruby を探す箇所は見当たらず、Homebrew がある Mac の `status` でも使われなかった
 - config に ruby が無いと mise は最新版を lock に載せずに入れるので、`dot_config/mise/config.toml` に `ruby = { version = "…", os = ["macos"] }` で版を固定して置いている（lock の checksum と Renovate で管理する）。lazy にしないので `run_onchange_after_10` の `mise install --locked` が先に入れる。対話シェルでは mise activate がこの ruby を PATH に足すので、`ruby` は macOS の 2.6 ではなくこの版になる。一時ディレクトリの環境で config の版を 4.0.9 にして ruby の無い状態から `mise bootstrap --only packages` を実行すると、mise は 4.0.9 を入れた（最新は 4.0.10）
+- tap の cask を読むとき、mise は GitHub の API（`/repos/<owner>/homebrew-<tap>/commits/HEAD`）で tap の HEAD の commit を引く。gh がトークンを Keychain に置いていると、mise は gh の hosts.yml からトークンを読めない（公式 docs の dev-tools/github-tokens の If gh keeps its token in the system keyring）。認証なしの上限（IP ごとに 1 時間に 60 回）を使い切ると 403 になり、この Mac の `chezmoi apply` で 30 が 2 件の cask の取得に失敗して exit 1 になった。30 は `run_onchange_after_10` と同じく `gh auth token` を `MISE_GITHUB_TOKEN` に渡す。トークンを渡して `mise bootstrap packages status` を実行すると、13 件すべて installed になった（そのときに認証なしの上限が残っていたかは確かめていない）。手で `mise bootstrap` を実行するときは、mise がトークンを読めるようにしていなければ同じく上限に当たる
 - `--dry-run` と `status` は ruby を入れないので、この 2 件は `requires Ruby 3 or newer` のエラーになる。Homebrew の portable Ruby（3.4.3）を PATH の先頭に置いて `status` を実行すると、2 件とも installed になった（tap の定義を評価できた）
 - mise の設定・データ・キャッシュ・状態のディレクトリを一時ディレクトリに向けた環境（`/opt/homebrew` と `/Applications` は実物）で、30 と同じ `mise bootstrap --only packages,macos-defaults --yes` を stdin を端末にせず実行した。mise が ruby 4.0.10（ビルド済みの tar.gz）を入れ、パッケージはすべて入っている、設定は 14 件すべて set で、終了コードは 0 だった。mise.lock と config は書き換わらず、2 回目は何も入れずに 0 で終わった（ruby を config に置く前の確認）
 
