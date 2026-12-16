@@ -323,6 +323,12 @@ prefix_rule(pattern=["gh", "issue", "edit"], decision="allow")
 prefix_rule(pattern=["gh", "search"], decision="allow")
 prefix_rule(pattern=["gh", "release", "view"], decision="allow")
 prefix_rule(pattern=["gh", "run", "view"], decision="allow")
+# PR artifact は読むのと、自分の artifact を名前で作る・置き換える publish だけ通す。
+# edit / delete は番号を指定すれば他人の artifact にも効き、delete は戻せないので都度確認
+prefix_rule(pattern=["gh", "pr-artifact", "list"], decision="allow")
+prefix_rule(pattern=["gh", "pr-artifact", "ls"], decision="allow")
+prefix_rule(pattern=["gh", "pr-artifact", "view"], decision="allow")
+prefix_rule(pattern=["gh", "pr-artifact", "publish"], decision="allow")
 
 # git（破壊形は上の forbidden / prompt が優先）
 prefix_rule(pattern=["git", "status"], decision="allow")

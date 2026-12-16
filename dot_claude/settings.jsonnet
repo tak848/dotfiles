@@ -193,6 +193,12 @@ local mcpAllow = [
       'Bash(gh release view *)',
       'Bash(gh pr checks *)',
       'Bash(gh run view *)',
+      // PR artifact は読むのと、自分の artifact を名前で作る・置き換える publish だけ通す。
+      // edit / delete は番号を指定すれば他人の artifact にも効き、delete は戻せないので都度確認
+      'Bash(gh pr-artifact list *)',
+      'Bash(gh pr-artifact ls *)',
+      'Bash(gh pr-artifact view *)',
+      'Bash(gh pr-artifact publish *)',
       'Bash(git status *)',
       'Bash(git switch *)',
       'Bash(git restore *)',
