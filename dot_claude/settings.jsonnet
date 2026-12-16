@@ -193,8 +193,8 @@ local mcpAllow = [
       'Bash(gh release view *)',
       'Bash(gh pr checks *)',
       'Bash(gh run view *)',
-      // PR artifact は読むのと、自分の artifact を名前で作る・置き換える publish だけ通す。
-      // edit / delete は番号を指定すれば他人の artifact にも効き、delete は戻せないので都度確認
+      // PR artifact は、読む操作と、自分の artifact を名前で作る・置き換える publish を許可する。
+      // edit / delete はここに入れず ccgate の判定に回す（番号を指定するとほかの人の artifact も書き換え・削除でき、delete は戻せない）
       'Bash(gh pr-artifact list *)',
       'Bash(gh pr-artifact ls *)',
       'Bash(gh pr-artifact view *)',

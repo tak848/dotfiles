@@ -1,7 +1,8 @@
 name: zsh startup
 
 # zsh の login の対話シェルの起動時間を macOS と Linux で測り、時間のかかっている箇所とあわせて
-# job summary と PR のコメントに出す。計測するだけで合否は判定しない（required にもしない）。
+# job summary と PR artifact（PR の Artifacts タブ）に出し、PR のコメントからリンクする。
+# 計測するだけで合否は判定しない（required にもしない）。
 # 起動時間は .zshrc が読み込むツールの版でも変わる（pup の補完が肥大化して 10 秒かかっていた）ので、
 # mise の設定の変更でも走らせる。
 on:
@@ -96,14 +97,20 @@ jobs:
           path: ${{ runner.temp }}/zsh-startup/${{ matrix.os }}.md
           retention-days: 1
 
-  # 両 OS の結果を 1 件のコメントにまとめる。push のたびにコメントが増えないよう、2 回目以降は同じコメントを
-  # 書き換える（編集は通知されない）。cancel された計測（新しい push で止めたもの）ではコメントしない。
-  comment:
+  # 両 OS の結果を 1 件の PR artifact（名前は「zsh の起動時間」）にまとめ、PR のコメントからリンクする。
+  # PR artifact は同じ名前で publish し直すと新しい版になる（前の版も Artifacts タブの履歴に残る）。
+  # commit には紐付けない。紐付けると、zsh の設定に触れない commit が後から足されたときに既定の一覧から
+  # 外れるため（API の既定の一覧は PR の head の commit の版と、紐付けの無い版だけを出す）。計測した commit は本文に書く。
+  # Artifacts タブは preview の機能で、見る人が有効にしていないと見えず、PR の timeline にも出ないので、コメントを 1 件残す。
+  # push のたびにコメントが増えないよう、2 回目以降は同じコメントを書き換える（編集は通知されない）。
+  # cancel された計測（新しい push で止めたもの）では出さない。
+  report:
     needs: measure
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       pull-requests: write
     steps:
       - name: Download reports
@@ -113,20 +120,17 @@ jobs:
           merge-multiple: true
           path: reports
 
-      - name: Comment on PR
+      - name: Publish PR artifact and comment on PR
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           MEASURE_RESULT: ${{ needs.measure.result }}
+          SERVER_URL: ${{ github.server_url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          marker='<!-- zsh-startup -->'
           {
-            echo "$marker"
-            echo "## zsh の起動時間"
-            echo
-            echo "${HEAD_SHA:0:7} で計測した（[実行ログ]($RUN_URL)）。計測だけで合否は判定しない。このコメントは計測のたびに書き換える。"
+            echo "${HEAD_SHA:0:7} で計測した（[実行ログ]($RUN_URL)）。計測だけで合否は判定しない。"
             if [ "$MEASURE_RESULT" != "success" ]; then
               echo
               echo "一部の OS で計測に失敗した。実行ログを参照。"
@@ -136,6 +140,24 @@ jobs:
               echo
               cat "$f"
             done
+          } > report.md
+          # PUT は同じ名前の自分の artifact があれば新しい版で置き換え、無ければ作る。commit_oid を渡さないと紐付けの無い版になる
+          name='zsh の起動時間'
+          number=$(gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/artifacts/$(jq -rn --arg n "$name" '$n | @uri')" \
+            -f type=generic -F body=@report.md --jq .number)
+          url="$SERVER_URL/$GITHUB_REPOSITORY/pull/$PR_NUMBER/artifacts/$number"
+          echo "PR artifact: $url" >> "$GITHUB_STEP_SUMMARY"
+
+          marker='<!-- zsh-startup -->'
+          {
+            echo "$marker"
+            echo "## zsh の起動時間"
+            echo
+            echo "${HEAD_SHA:0:7} で計測した結果は [PR artifact の「$name」]($url) にある（[実行ログ]($RUN_URL)）。このコメントは計測のたびに書き換える。"
+            if [ "$MEASURE_RESULT" != "success" ]; then
+              echo
+              echo "一部の OS で計測に失敗した。実行ログを参照。"
+            fi
           } > body.md
           ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
             --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id")
