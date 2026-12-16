@@ -17,7 +17,7 @@ import (
 	"github.com/tak848/dotfiles/go/internal/render"
 )
 
-const denyUnverifiable = "このコマンドの git push は push 先を確かめられない形（remote やブランチ名・cd 先の変数やコマンド置換、git の -c などの大域オプション、GIT_ で始まる環境変数、展開されるコマンド名）なので、実行しませんでした。remote とブランチ名をリテラルで書いて実行し直してください。ほかのコマンドとの連結やパイプはそのままでかまいません。"
+const denyUnverifiable = "このコマンドには、push かどうか、または push 先を確かめられない git の呼び出し（サブコマンドの位置にある $@ や変数、remote やブランチ名・cd 先の変数やコマンド置換、git の -c などの大域オプション、GIT_ で始まる環境変数、展開されるコマンド名）があるので、実行しませんでした。git のサブコマンドと、push なら remote とブランチ名をリテラルで書いて実行し直してください。ほかのコマンドとの連結やパイプはそのままでかまいません。"
 
 var errUnverifiable = errors.New(denyUnverifiable)
 
