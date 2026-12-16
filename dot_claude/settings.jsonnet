@@ -421,6 +421,13 @@ local mcpAllow = [
             timeout: 40,
             statusMessage: 'push 先とマージ済みブランチを確認中',
           },
+          {
+            // commit message・PR や issue の本文・コメントを書き込むコマンドから、
+            // 出来事を比喩で言う動詞の言い回しを探し、見つかれば deny して書き直させる。
+            type: 'command',
+            command: '~/.claude/bin/cc-phrase-check',
+            timeout: 10,
+          },
         ],
       },
     ],

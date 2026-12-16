@@ -70,6 +70,7 @@ mise.lock は実行環境（macOS/Linux）によって結果が異なる[既知�
 | `stop-gate.md` | Stop ゲート（cc-stop-gate / cc-push-guard） |
 | `tts.md` | 読み上げ（cc-stop / cc-notification / codex-notification） |
 | `narration-check.md` | 途中の text の要約検出（cc-narration-check）と、`dot_claude/CLAUDE.md` に何を書くか |
+| `phrase-check.md` | 避ける言い回し（比喩の動詞と直訳の語）の検出（cc-phrase-check と Stop ゲート） |
 | `deny-hint.md` | cc-deny-hint |
 | `ccgate.md` | ccgate の切り替え（`CCGATE_CROSS_REPO` / `CCGATE`） |
 | `book-to-skill.md` | book-to-skill（第三者 skill の uv 加工版） |
