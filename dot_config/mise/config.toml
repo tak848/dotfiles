@@ -87,6 +87,11 @@ python = "3.13.18"
 # ============================================
 # GitHub CLI
 "aqua:cli/cli" = "2.107.0"
+# gh の拡張 gh pr-artifact（PR の Artifacts タブに Markdown / HTML を publish する）。gh extension install は
+# ダウンロードを検証せず版も固定できないので mise で入れ、~/.local/share/gh/extensions/gh-pr-artifact を
+# mise の shims ディレクトリへの symlink にして gh に local extension として読ませる。リリースのファイル名が
+# darwin-arm64 のように OS とアーキテクチャだけで、mise が付ける名前が darwin などになるので bin で名前を付ける
+"github:github/gh-pr-artifact" = { version = "v0.5.1", bin = "gh-pr-artifact", lazy = true, lazy_bins = ["gh-pr-artifact"] }
 
 # シェル関連
 "aqua:junegunn/fzf" = "0.76.0"

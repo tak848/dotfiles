@@ -188,6 +188,17 @@ claude ─→ cc-model-router（127.0.0.1:8318、go/cmd/cc-model-router）
 - `snow` の実体は「PATH → `mise/shims/snow` → `mise which snow`」の順で解決する。非対話シェルには mise の PATH が通っていないことがあるため
 - 素の `snow` は残してあり、`PYTHONPATH` を汚していない場所ではそのまま使える
 
+### PR artifact（gh pr-artifact）
+
+PR の Artifacts タブに Markdown / HTML の文書を添付する GitHub の機能（2026-12-15 に public preview）。エージェントが自分の PR に何を確かめたかなどを出すよう、`dot_claude/CLAUDE.md` と `dot_codex/AGENTS.md` に書いてある。どちらも全 repo に効くので、方針（何を出すか・HTML を基本にする・本文からリンクする・public の repo の注意・repo 独自のやり方を優先する）だけを書き、名前や commit の紐付けなどの細かい決めごとは書かない。API・gh の拡張・GitHub MCP の 3 つの経路があり、公式 docs は "Adding artifacts to a pull request" と "Pull request artifacts"（reference）。
+
+- gh の拡張 `github/gh-pr-artifact` は mise の `github:` backend で入れる（`dot_config/mise/config.toml`）。`gh extension install` は使わない。gh 2.107.0 の `pkg/cmd/extension/manager.go` には checksum・attestation の検証が無く、版の固定も Renovate での追跡もできないため。リリースのファイル名が `darwin-arm64` のように OS とアーキテクチャだけで、mise はそこから OS とアーキテクチャを外して `darwin` という名前で入れるので、`bin = "gh-pr-artifact"` で名前を付ける（mise の docs の github backend の `bin`）
+- gh は PATH 上の `gh-*` を拡張として読まず、`$XDG_DATA_HOME/gh/extensions/` の中だけを見る。そこにある symlink は local extension として扱われ、`<symlink 先>/gh-pr-artifact` が実行される（gh 2.107.0 の `pkg/cmd/extension/manager.go` の `Dispatch` と `list`）。そこで `dot_local/share/gh/extensions/symlink_gh-pr-artifact.tmpl` で `~/.local/share/gh/extensions/gh-pr-artifact` を mise の shims ディレクトリへの symlink にしている。shim は lazy の install も兼ねるので、初回の `gh pr-artifact` で入る。隔離した mise と gh の extensions ディレクトリで、`gh extension list` に出ることと、入っていない状態からの `gh pr-artifact list` が入れてから exit 0 で終わることを確かめた。`gh extension upgrade` は local extension を更新しない（同じファイルの `upgradeExtension` が `local extensions can not be upgraded` を返す）ので、版は Renovate で上げる
+- Claude は list / ls / view / publish を `permissions.allow`、Codex は同じものを rules で許可している。publish は自分の artifact を名前で作る・置き換えるだけで、ほかの人の同名の artifact には触れない。edit / delete は番号を指定するとほかの人の artifact も書き換え・削除でき、delete は戻せないので、許可に入れず ccgate（Codex は承認）の判定に回している
+- Codex のリモートの GitHub MCP は `X-MCP-Features: pull_request_artifacts` のヘッダ（`dot_codex/modify_config.toml` の `http_headers`）で `pull_request_artifact_read` / `pull_request_artifact_write` が出る（github-mcp-server v2.3.0 の docs の feature-flags。`tools/list` で確認した）。read だけ自動承認にしている。write は upsert と delete を兼ねる
+- API と `gh pr-artifact list` の既定の一覧は、PR の head の commit に紐付いた版と、紐付けの無い版だけを出す（Artifacts タブの見え方が同じかは未確認）。紐付けて出した artifact は、bot の commit（lock の再生成など）でも head が進めば既定の一覧から外れる（#1115 で確認。`--commit all` で見える）。`gh pr-artifact publish` は既定で head に紐付け、`--commit ''` で紐付けずに出せる。Artifacts タブは preview の機能で、見る人が Feature Preview で有効にする必要がある。publish しても PR の timeline に出来事は残らない（例の PR の timeline API で確認）ので、PR 本文やコメントからリンクする
+- PR artifact の API は `PUT /repos/{owner}/{repo}/pulls/{n}/artifacts/{name}`（本文は `type`・`body`・`commit_oid`）。`commit_oid` を省くと紐付けの無い版になる。GitHub Actions の GITHUB_TOKEN でも publish でき、`zsh-startup.yaml` は `contents: read` と `pull-requests: write` で出している
+
 ### cmux の Feed の hook（cmux-hook-cli）
 
 cmux のターミナルで `claude` を起動すると、cmux の Claude wrapper（cmux.app 同梱の `cmux-claude-wrapper`）が `--settings` で hook を十数個足す（状態表示・通知・セッションの復元・workspace の自動命名など）。その中の PermissionRequest の hook `cmux hooks feed --source claude`（timeout 125 秒）は、確認を cmux の Feed（右サイドバー）に送り、Allow / Deny が押されるまで最大 120 秒待つ（cmux の `docs/feed.md`）。Claude Code は同じイベントの hook を並列に走らせる（公式 docs hooks）。ccgate は 2〜3 秒で判定しているのに、確認ダイアログが残り、しばらくして消えた後に「Allowed by PermissionRequest hook」と出ていたので、Feed の hook が返るまで判定が反映されていないと読める（全 hook の終了を待つことは docs に明記が無い）。2026-11 のセッションでは、Feed に送られた確認 131 件が 1 件も答えられずに期限切れになっていた（`~/.cmuxterm/workstream.jsonl`、期限切れまでの中央値 115 秒）。
@@ -406,7 +417,7 @@ run_ スクリプトは、必要なツールが見つからないときや処理
 | `lockfiles-and-checksums.yaml` | push（`.mise.toml` / `.mise-bootstrap-version` / `dot_config/mise/config.toml` 変更時、`main` / `lazy-lock-update` ブランチを除く） | `mise lock`（ルート + `dot_config/mise/`）→ `fill-lockfile-checksums.sh` を Renovate PR ブランチへ commit |
 | `mise-bootstrap.yaml` | push（`.mise-bootstrap-version` 変更時） | `mise generate bootstrap` |
 | `lazy-lock.yaml` | nvim 設定変更 / 週次 cron | Lazy.nvim lockfile 更新（PR 作成 or Renovate PR へコミット） |
-| `zsh-startup.yaml` | PR（zsh の設定・mise の設定の変更時）/ 手動 | macOS と Linux で zsh の起動時間を測り、時間のかかっている箇所とあわせて job summary と PR のコメントに出す（合否は判定しない。コメントは 1 件を書き換える） |
+| `zsh-startup.yaml` | PR（zsh の設定・mise の設定の変更時）/ 手動 | macOS と Linux で zsh の起動時間を測り、時間のかかっている箇所とあわせて job summary と PR artifact（「zsh の起動時間」）に出し、PR のコメントからリンクする（合否は判定しない。コメントは 1 件を書き換える） |
 
 `fill-lockfile-checksums.sh` は、`mise lock` では checksum が埋まらないツールを補う。mise は backend が checksum を供給できる場合しか lockfile に書き込まないため、`http` backend のツールや aqua-registry 側に checksum 定義が無いパッケージ（`anthropics/claude-code`, `tamasfe/taplo`, `aws/aws-cli`, `http:grok`, `http:opencode`, `http:op`）は url だけが残り、install 時の整合性検証が働かない。そこで実アーティファクトを取得して sha256 を計算し、lockfile に追記する。checksum のあるエントリは触らないので冪等。アーティファクトを丸ごとダウンロードする都合上、対象が増えるほど CI 時間は延びる（現状で合計 2 GB 強）。
 
@@ -441,7 +452,7 @@ lockfile / bootstrap / lazy-lock の再生成は外部のコード（mise lock �
 - `.zshrc` で `eval "$(<コマンド>)"` を増やさない。小さい出力でもコマンドの起動だけで 1 つあたり数〜60 ms かかる。補完は上と同じく apply 時に書き出す。init 系（direnv / starship / fzf / zoxide）は `.zshrc` の `_zshrc_cached_init` が `$XDG_CACHE_HOME/zsh/init/` にキャッシュし、キー（PATH 上のパス・実体のパスと mtime・引数・呼び出し側が足す文字列）が変わったときだけ作り直す。出力を左右する環境変数や設定ファイルは必ずキーに入れる（zoxide は `_ZO_ECHO` / `_ZO_RESOLVE_SYMLINKS`）。`mise activate` は出力にその時点の PATH が焼き込まれるのでキャッシュしない
 - `brew shellenv` は `.zprofile` に apply 時の出力を埋め込む。brew は PATH が `<prefix>/bin:<prefix>/sbin` で始まっていると何も出さないので、テンプレートでは PATH を固定して呼ぶ
 - `compinit` の再構築判定は glob qualifier を配列への代入で評価する。`[[ ]]` の中ではファイル名生成が起きない（`(#q...)` は extended_glob が要る）。full の `compinit` は fpath が変わらなければ `.zcompdump` を書き直さないので、成功したら `touch -c` で mtime を更新する（compaudit が安全でないディレクトリを見つけて中断したときに touch で空の dump を作ると、以降の `compinit -C` で compdef すら定義されなくなる）
-- 起動時間は `zsh-startup.yaml`（計測専用で合否を判定しないワークフロー。required ではない）が macOS と Linux で測り、時間のかかっている箇所とあわせて job summary と PR のコメントに出す。PR のコメントは 1 件だけで、push のたびに書き換える（編集は通知されない）。手元では `.github/scripts/measure-zsh-startup.zsh` で同じ計測ができる
+- 起動時間は `zsh-startup.yaml`（計測専用で合否を判定しないワークフロー。required ではない）が macOS と Linux で測り、時間のかかっている箇所とあわせて job summary と PR artifact（「zsh の起動時間」。commit には紐付けない）に出し、PR のコメントからリンクする。PR のコメントは 1 件だけで、push のたびに書き換える（編集は通知されない）。手元では `.github/scripts/measure-zsh-startup.zsh` で同じ計測ができる
 
 ## Conventions
 

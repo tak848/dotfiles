@@ -52,6 +52,15 @@ Always respond in 日本語(japanese).
 - issue/PR にコメント・返信する際は、本文末尾に `(by Codex)` を付与すること
 - レビューコメントの指摘に対して修正を行った場合は、必ず該当コメントに reply すること。修正した commit へのリンク（`https://github.com/{owner}/{repo}/commit/{sha}` 形式）を含めること
 
+## PR artifact
+
+PR の Artifacts タブに HTML や Markdown の文書を添付できる（PR artifact）。`gh pr-artifact` か GitHub MCP の `pull_request_artifact_read` / `pull_request_artifact_write` で扱える。
+
+- 自分で作った PR には、何を確かめたか（実行したことと結果、確かめていないこと）や、文字だけでは伝わりにくいもの（before/after、図、比較、長いログ）を PR artifact で出す。人が読むものは HTML を基本にする。ユーザーの PR には確認なしで出してよい
+- PR artifact は PR の画面で気づかれにくいので、要点は PR 本文に書き、本文からリンクする
+- public の repo の PR artifact は誰でも読める。公開されていない情報を載せない
+- repo に独自のやり方（ツール・CI・規約）があればそちらに従う。使えない環境では無理に使わない
+
 ## 散文に不要な改行を入れない
 
 PR 本文・plan・issue/PR コメント・ドキュメント等の散文で、見栄え目的の改行（hard wrap）を入れない。改行は段落の区切り・リスト・コードブロックなど意味のある区切りにだけ使う。1文の途中で折り返さない。

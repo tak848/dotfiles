@@ -40,6 +40,15 @@ GitHub の操作は `gh` で行う。
 - PR の本文を書き換えるときは、先に今の本文を取得し、bot が足したコメントやバッジを残す
 - public のリポジトリの commit・PR・コメントには、公開されていない情報（社内のリポジトリ名・パス・仕組みなど）を書かない
 
+### PR artifact
+
+PR の Artifacts タブに HTML や Markdown の文書を添付できる（PR artifact。claude.ai の artifact とは別物）。`gh pr-artifact` で扱える。
+
+- 自分で作った PR には、何を確かめたか（実行したことと結果、確かめていないこと）や、文字だけでは伝わりにくいもの（before/after、図、比較、長いログ）を PR artifact で出す。人が読むものは HTML を基本にする。ユーザーの PR には確認なしで出してよい
+- PR artifact は PR の画面で気づかれにくいので、要点は PR 本文に書き、本文からリンクする
+- public の repo の PR artifact は誰でも読める。公開されていない情報を載せない
+- repo に独自のやり方（ツール・CI・規約）があればそちらに従う。使えない環境では無理に使わない
+
 ## 置き場所
 
 - 一時ファイルは `z/` に置いてもよい（global の git ignore 済み）。名前に `date` で取った日時を入れると整理しやすい。使い捨てのものはセッションの scratchpad に置く

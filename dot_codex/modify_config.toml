@@ -90,6 +90,8 @@ tools.{{ . }}.approval_mode = "approve"
 [mcp_servers.github]
 url = "https://api.githubcopilot.com/mcp/"
 bearer_token_env_var = "GH_TOKEN"
+# PR artifact のツール（pull_request_artifact_read / pull_request_artifact_write）は既定で出ないので feature を有効にする
+http_headers = { "X-MCP-Features" = "pull_request_artifacts" }
 {{- range .mcpAutoApprove.github.tools }}
 tools.{{ . }}.approval_mode = "approve"
 {{- end }}
