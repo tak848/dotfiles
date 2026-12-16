@@ -25,7 +25,7 @@ type message struct {
 	// Tell は一致した語、Excerpt はその前後を含む同じ行の抜粋。
 	// 差し戻し文で、本文のどこが一致したかを示すために使う。
 	Tell, Excerpt string
-	// Phrases は、出来事を比喩で言う動詞の言い回し（go/internal/phrase）。署名の行も含めて探す。
+	// Phrases は、避ける言い回し（go/internal/phrase）。署名の行も含めて探す。
 	Phrases []phrase.Hit
 }
 

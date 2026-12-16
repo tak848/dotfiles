@@ -1,5 +1,5 @@
 // cc-narration-check は PostToolBatch hook。直前の tool 呼び出しの前に書いた text が
-// サーバー側で要約され、ユーザーに原文が届かなかったことを検出してモデルに知らせる。
+// サーバー側で要約され、ユーザーに原文が届かなかったことを検出してモデルに伝える。
 //
 // Opus 5.5 / Fable 5 / Fable 5.1 などでは、tool result の後・次の tool 呼び出しの前に
 // 書いた text（progress update）が thinking ブロックとして返り、原文は画面にも transcript

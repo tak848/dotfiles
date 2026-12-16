@@ -115,7 +115,7 @@ func TestFinalTextIsTheReport(t *testing.T) {
 	}
 }
 
-// 比喩の動詞の言い回しは、このターンでまだ差し戻していないときだけ、ほかの理由と合わせて 1 回差し戻す。
+// 避ける言い回しは、このターンでまだ差し戻していないときだけ、ほかの理由と合わせて 1 回差し戻す。
 // 質問予告は確かめない。書き直した text（stop_hook_active が true）と、無効にしたときは通す。
 func TestPhraseCheck(t *testing.T) {
 	t.Parallel()

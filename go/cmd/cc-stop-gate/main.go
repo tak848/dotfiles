@@ -30,7 +30,7 @@ const (
 // 書き直された作業待機（stop_hook_active が true）を通す。待つ相手が実在するかは確かめない。
 const externalWaitEnv = "CC_STOP_GATE_EXTERNAL_WAIT"
 
-// phraseCheckEnv は、比喩の動詞の言い回しの確認（decide.go の decide）だけを止める設定。
+// phraseCheckEnv は、避ける言い回しの確認（decide.go の decide）だけを止める設定。
 // cc-phrase-check と同じ変数で、0 / false / off / no で無効になる。
 const phraseCheckEnv = "CC_PHRASE_CHECK"
 

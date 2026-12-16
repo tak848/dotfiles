@@ -18,7 +18,7 @@ type facts struct {
 	// StopHookActive は、Stop hook による継続中か（Stop 入力の stop_hook_active）。
 	// 背景作業の無い作業待機を ExternalWait で通すときと、言い回しの確認を 1 ターン 1 回にするときだけ使う。
 	StopHookActive bool
-	// PhraseCheck は、比喩の動詞の言い回しを確かめるか（main.go の phraseCheckEnv）。
+	// PhraseCheck は、避ける言い回し（比喩の動詞と直訳の語）を確かめるか（main.go の phraseCheckEnv）。
 	PhraseCheck bool
 	Issues      []string
 }
@@ -88,7 +88,7 @@ const rewriteText = "言い回しを直して、最後の text を書き直せ�
 // maxPhraseBytes は言い回しの差し戻し文の上限。後ろに続く完遂確認の指示が maxReasonBytes で切れないようにする。
 const maxPhraseBytes = 1500
 
-// decide は完遂の判定に、比喩の動詞の言い回しの確認を足す。言い回しの確認は、
+// decide は完遂の判定に、避ける言い回し（比喩の動詞と直訳の語）の確認を足す。言い回しの確認は、
 // Stop hook による継続中でない（このターンでまだ差し戻していない）ときだけ行う。書き直した text は
 // stop_hook_active が true で届くので、言い回しが残っていても繰り返し差し戻さない。
 // 質問予告は判断材料を書き直させると AskUserQuestion の前に text が入るので、確かめない。
@@ -97,7 +97,7 @@ func decide(f facts) decision {
 	if !f.PhraseCheck || f.StopHookActive || f.Message.Signature == question || len(f.Message.Phrases) == 0 {
 		return d
 	}
-	reason := clip("【言い回しを書き直せ】最後の text に、出来事を比喩で言う動詞がある。\n"+phrase.Format(f.Message.Phrases)+"\n"+phrase.Guide, maxPhraseBytes)
+	reason := clip("【言い回しを書き直せ】最後の text に、避ける言い回し（出来事を比喩で言う動詞、英語の技術用語の直訳）がある。\n"+phrase.Format(f.Message.Phrases)+"\n"+phrase.Guide, maxPhraseBytes)
 	if d.Decision == "" {
 		return block(reason + "\n" + rewriteText)
 	}

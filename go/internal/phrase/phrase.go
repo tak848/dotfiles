@@ -1,8 +1,8 @@
-// Package phrase は、日本語の文章から、技術的な出来事を比喩で言う動詞の言い回し
-// （「黙って無視される」「deny に倒す」など）を探す。cc-stop-gate（ターン最後の text）と
-// cc-phrase-check（commit message・PR の本文などを書き込むコマンド）が使う。
+// Package phrase は、日本語の文章から、避ける言い回しを探す。技術的な出来事を比喩で言う動詞
+// （「黙って無視される」「deny に倒す」など）と、英語の技術用語の直訳（「デプロイの窓」「配線」など）。
+// cc-stop-gate（ターン最後の text）と cc-phrase-check（commit message・PR の本文などを書き込むコマンド）が使う。
 //
-// 一覧は語の禁止表ではない。グローバルの CLAUDE.md の「出来事を比喩の動詞で言わない」を
+// 一覧は語の禁止表ではない。グローバルの CLAUDE.md の「技術用語を直訳しない」「出来事を比喩の動詞で言わない」を
 // 書いた後も出る言い回しだけを、普通の用法と区別できる形で足す（.claude/rules/phrase-check.md）。
 package phrase
 
@@ -20,6 +20,8 @@ type rule struct {
 	pattern *regexp.Regexp
 	// skip は、一致の直前がこれで終わるなら一致としない言い方（「握り潰す」「取り逃がす」のような定着した言い方）。
 	skip []string
+	// skipAfter は、一致の直後がこれで始まるなら一致としない言い方（「窓口」のような別の語）。
+	skipAfter []string
 	// say は言い換えの例。
 	say string
 }
@@ -28,7 +30,7 @@ var rules = []rule{
 	{
 		word:    "黙って",
 		pattern: regexp.MustCompile(`黙って`),
-		say:     "「気づかないうちに」「何も出さずに」。エラーや通知が出ないと分かっているときだけ「エラーを出さずに」。人に知らせずに行う意味なら「断らずに」「確認せずに」",
+		say:     "「気づかないうちに」「何も出さずに」。エラーや通知が出ないと分かっているときだけ「エラーを出さずに」。人に断りなく行う意味なら「断らずに」「確認せずに」",
 	},
 	{
 		word:    "潰す",
@@ -53,6 +55,27 @@ var rules = []rule{
 		pattern: regexp.MustCompile(`効いたのは|効いてく|地味に効|(?:ほう|方)が効[かきくけ]`),
 		say:     "何がどう変わるのかを書く（「〜が速くなる」「〜を防げる」「〜の結果が変わる」など）",
 	},
+	// ここから下は英語の技術用語の直訳（グローバルの CLAUDE.md の「技術用語を直訳しない」）。
+	{
+		// time window / deploy window の直訳。「窓口」「検索窓」「窓関数」は別の語なので除く。
+		word:      "窓",
+		pattern:   regexp.MustCompile(`窓`),
+		skip:      []string{"検索"},
+		skipAfter: []string{"口", "関数"},
+		say:       "何の間かを書く（「デプロイが終わるまでの数分間」「移行の間」）。画面や context の window は「ウィンドウ」",
+	},
+	{
+		// notification / notify の直訳。
+		word:    "知らせ",
+		pattern: regexp.MustCompile(`知らせ`),
+		say:     "「通知」。ユーザーに伝えるなら「報告する」",
+	},
+	{
+		// wiring の直訳。
+		word:    "配線",
+		pattern: regexp.MustCompile(`配線`),
+		say:     "「繋ぎ込み」。何を何に渡すかを書く（「〜から呼ぶ」「〜に渡す」）",
+	},
 }
 
 // Hit は一覧の言い回しの、文章の中で最初に見つかった箇所。
@@ -76,7 +99,7 @@ func Find(text string) []Hit {
 	for _, r := range rules {
 		var hit Hit
 		for _, loc := range r.pattern.FindAllStringIndex(masked, -1) {
-			if skipped(text[:loc[0]], r.skip) {
+			if skipped(text[:loc[0]], r.skip) || skippedAfter(text[loc[1]:], r.skipAfter) {
 				continue
 			}
 			if hit.Count == 0 {
@@ -92,7 +115,7 @@ func Find(text string) []Hit {
 }
 
 // Guide は差し戻し文の締めに使う、何をすべきかの説明。
-const Guide = "何が起きたのか・何をしたのかを、その出来事の言葉で書け。読み手は比喩から出来事を補うことになり、補い方によって意味がずれる。コードの中、`>` の引用、「」の中で語そのものに触れている箇所は対象外。"
+const Guide = "比喩の動詞は、何が起きたのか・何をしたのかを、その出来事の言葉で書け。英語の直訳の語は、その分野で慣用されている語かカタカナ語で書け。どちらも、読み手は元の意味を自分で補うことになり、補い方によって意味がずれる。コードの中、`>` の引用、「」の中で語そのものに触れている箇所は対象外。"
 
 // Format は hits を差し戻し文の箇条書きにする。
 func Format(hits []Hit) string {
@@ -117,6 +140,15 @@ func Format(hits []Hit) string {
 func skipped(before string, skip []string) bool {
 	for _, s := range skip {
 		if strings.HasSuffix(before, s) {
+			return true
+		}
+	}
+	return false
+}
+
+func skippedAfter(after string, skip []string) bool {
+	for _, s := range skip {
+		if strings.HasPrefix(after, s) {
 			return true
 		}
 	}

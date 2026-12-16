@@ -1,5 +1,5 @@
 // cc-phrase-check は PreToolUse(Bash) の hook。commit message、PR や issue の本文、コメントを書き込むコマンドから、
-// 出来事を比喩で言う動詞の言い回し（go/internal/phrase）を探し、見つかれば deny して書き直させる。
+// 避ける言い回し（出来事を比喩で言う動詞と、英語の技術用語の直訳。go/internal/phrase）を探し、見つかれば deny して書き直させる。
 // 書き込む前に止めるので、公開される文章には残らない。
 package main
 
@@ -64,7 +64,7 @@ func run(r io.Reader, w io.Writer, getenv func(string) string) error {
 	if len(hits) == 0 {
 		return nil
 	}
-	reason := "書き込もうとしている文章（commit message、PR や issue の本文、コメント）に、出来事を比喩で言う動詞がある。\n" +
+	reason := "書き込もうとしている文章（commit message、PR や issue の本文、コメント）に、避ける言い回し（出来事を比喩で言う動詞、英語の技術用語の直訳）がある。\n" +
 		phrase.Format(hits) + "\n" + phrase.Guide + "\n書き直してから、もう一度実行しろ。"
 	return json.MarshalWrite(w, map[string]any{"hookSpecificOutput": map[string]string{
 		"hookEventName":            "PreToolUse",
