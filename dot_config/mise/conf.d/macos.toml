@@ -1,0 +1,67 @@
+# macOS のパッケージと設定（mise bootstrap）
+#
+# このファイルは macOS にだけ配る（.chezmoiignore で darwin 以外では外す）。[bootstrap] の宣言は
+# `mise bootstrap` を実行したときだけ適用され、mise install やシェルの起動では何もしない。
+# chezmoi apply / update では run_onchange_after_30-mise-bootstrap.sh.tmpl が、このファイルが変わったときに
+# `mise bootstrap --only packages,macos-defaults` で適用する（stdin が端末のときだけ）。
+# 設計の判断は .claude/rules/macos-bootstrap.md に書いた。
+
+[bootstrap.macos]
+# パッケージより先に Xcode Command Line Tools があるかを確かめ、無ければ softwareupdate で入れる（sudo が要る）。
+# chezmoi init が git を使うので README の事前条件で手で入れてもらうが、ソースのビルドが要る formula もこれに頼る。
+# Homebrew をやめる前は Homebrew のインストーラが同じことをしていた
+command_line_tools = true
+
+# Homebrew の formula と cask。mise が bottle や cask の配布物を取得して Homebrew の API の sha256 と照合し、
+# /opt/homebrew と /Applications に入れる。brew コマンドは使わない（Homebrew 本体も入れない）。
+# Homebrew は最新版しか配らないので版は固定できず、値は "latest" にする。
+# mise の [tools] で入れられるもの（aqua / github / conda などにあるもの）はここに書かず、config.toml の [tools] で入れる。
+# 宣言を消しても入っているものは消えない。`mise bootstrap packages prune` は宣言に無い formula を
+# Homebrew が入れたものごと消すので、中身を --dry-run で確かめてから使う。
+[bootstrap.packages]
+"brew:laishulu/homebrew/macism" = "latest" # 日本語入力切替（im-select.nvim 用）
+"brew:poppler" = "latest" # rga 依存: PDF 検索用（pdftotext）
+"brew:ffmpeg" = "latest" # rga 依存: メディアファイル検索用
+"brew:vips" = "latest" # 画像処理ライブラリ（CLI + libvips）
+
+"brew-cask:ghostty" = "latest" # ターミナル
+# tap の 2 つ（cmux / aerospace）は Homebrew の API のメタデータが無く、mise は tap の Ruby の定義を評価する。
+# そのため Ruby 3 以上が要り、PATH 上に無ければ mise が ruby を入れる（macOS の /usr/bin/ruby は 2.6）
+"brew-cask:manaflow-ai/cmux/cmux" = "latest" # AI コーディングエージェント向け macOS ターミナル
+"brew-cask:nikitabobko/tap/aerospace" = "latest" # タイリングウィンドウマネージャ
+"brew-cask:macvim" = "latest"
+"brew-cask:obsidian" = "latest"
+"brew-cask:claude" = "latest"
+"brew-cask:codex-app" = "latest"
+"brew-cask:thebrowsercompany-dia" = "latest"
+# Ubuntu VM を立てる CLI。単体バイナリの配布が無く（GitHub リリースは .pkg / .msi のみ、Linux は snap）、
+# multipassd を LaunchDaemon として登録する pkg なので [tools] では扱えない。
+# pkg を installer で入れるため sudo が要り、端末が無いと失敗する
+"brew-cask:multipass" = "latest"
+
+# macOS の設定（defaults write 相当）。違っている値だけを書き、宣言を消しても値は戻さない
+# （戻すなら `defaults delete <domain> <key>`）。mise は型も比べる（整数の 1 は true と一致しない）ので、
+# System Settings が書く型に合わせる。KeyRepeat や tilesize は System Settings が実数で書くので、
+# 整数で書く名前付きのキー（[bootstrap.settings.macos.keyboard] の key_repeat など）は使わず、domain ごとに書く。
+# 今の値は `defaults read <domain> <key>` と `defaults read-type <domain> <key>` で確かめる。
+# Dock と Finder は起動時にしか読まない設定があるので、変えたら `killall Dock Finder` で再起動する。
+
+[bootstrap.settings.macos.defaults."com.apple.dock"]
+tilesize = 66.0
+magnification = true
+largesize = 128.0
+"show-recents" = false
+
+[bootstrap.settings.macos.defaults."com.apple.finder"]
+_FXSortFoldersFirst = true # 名前順のとき、フォルダを先に並べる
+FXPreferredViewStyle = "clmv" # カラム表示
+
+[bootstrap.settings.macos.defaults.NSGlobalDomain]
+KeyRepeat = 2.0
+InitialKeyRepeat = 15.0
+ApplePressAndHoldEnabled = false # キーを押し続けたら、アクセント付きの文字の候補ではなくリピートする
+NSAutomaticCapitalizationEnabled = false
+NSAutomaticSpellingCorrectionEnabled = false
+"com.apple.keyboard.fnState" = true # F1〜F12 を標準のファンクションキーとして使う
+AppleShowAllExtensions = true
+AppleInterfaceStyle = "Dark"

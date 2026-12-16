@@ -10,7 +10,7 @@ on:
   pull_request:
     paths:
       - "dot_config/nvim/**"
-      - ".chezmoidata/packages.yaml"
+      - ".chezmoidata/im-select.yaml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

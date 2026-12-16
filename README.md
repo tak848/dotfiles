@@ -31,20 +31,14 @@ chezmoi update
 ### 構成
 
 ```
-Homebrew
-  └─ 基本パッケージ
-
 ~/.local/bin/mise (bootstrap スクリプト)
   └─ mise (統合ツール管理)
        ├─ ランタイム: go, node, pnpm
        ├─ CLI ツール: fzf, ripgrep, starship, direnv, etc.
        ├─ npm グローバルパッケージ
-       └─ aqua CLI（repo ごとの aqua.yaml 用）
+       ├─ aqua CLI（repo ごとの aqua.yaml 用）
+       └─ mise bootstrap（macOS のみ。Homebrew の formula / cask と macOS の設定。brew コマンドは使わない）
 ```
-
-### 今後の予定
-
-- Homebrew の宣言的管理（Brewfile など）
 
 ## 主な機能
 
@@ -52,9 +46,9 @@ Homebrew
 
 初回起動時に以下を自動インストール：
 
-- Homebrew
 - mise（統合ツール管理、bootstrap 方式）
 - zinit（zsh プラグインマネージャー）
+- macOS では、Homebrew の formula / cask と macOS の設定（`dot_config/mise/conf.d/macos.toml`。端末から apply したときだけ）
 
 ### Git Worktree 管理関数
 
@@ -76,6 +70,7 @@ Homebrew
 ├── .config/
 │   └── mise/             # mise 設定
 │       ├── config.toml
+│       ├── conf.d/macos.toml  # macOS のパッケージと設定（macOS のみ）
 │       └── mise.lock
 ├── .zsh/
 │   ├── functions/        # 共有関数（Git 管理）
