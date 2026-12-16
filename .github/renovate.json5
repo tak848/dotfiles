@@ -33,11 +33,25 @@
   prConcurrentLimit: 0,
   prHourlyLimit: 0,
   major: { labels: ["renovate", "update_major"] },
+  // Renovate が actions.lock を作り直すときの gh-actions-lock を、ci.yaml の --verify で使う版（.mise.toml）にそろえる。
+  // 書かないと Renovate の既定の版が使われ、.mise.toml とは別に上がる。下の customManagers と packageRules で
+  // .mise.toml と同じ PR で上げる
+  constraints: { ghActionsLock: "v0.5.1" },
   gitIgnoredAuthors: [
     "github-actions[bot]@users.noreply.github.com",
     "221638520+tak-automation[bot]@users.noreply.github.com",
   ],
   customManagers: [
+    {
+      // 上の constraints.ghActionsLock。datasource は mise manager が aqua: のツールに使うもの（github-tags）にそろえ、
+      // .mise.toml の更新と同じ時に PR に入るようにする
+      description: "gh-actions-lock: constraints.ghActionsLock を .mise.toml の版と一緒に上げる",
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/renovate\\.json5$/"],
+      matchStrings: ["ghActionsLock: \"(?<currentValue>v[^\"]+)\""],
+      datasourceTemplate: "github-tags",
+      depNameTemplate: "github/gh-actions-lock",
+    },
     {
       customType: "regex",
       managerFilePatterns: ["/^\\.mise-bootstrap-version$/"],
@@ -152,6 +166,26 @@
       // （renovate/artifacts が失敗する）。mise の config にある依存は manager を問わず artifact を作らせない。
       description: "Skip mise lockfile artifact update for every dependency in mise config files",
       matchFileNames: [".mise.toml", "dot_config/mise/config.toml"],
+      skipArtifactsUpdate: true,
+    },
+    {
+      // github-actions の更新では、Renovate が artifact として gh-actions-lock を実行し、actions.lock を書き換える。
+      // Renovate は branch に入る更新が全部 skipArtifactsUpdate のときだけ artifact を作らず、1 つでも外れると
+      // branch の全部の package file で作る（docs の skipArtifactsUpdate の note）。group:allNonMajor の一括 PR に
+      // mise の config の更新と同居すると、mise の artifact（mise lock）まで作られて落ちるので、別の PR にする。
+      // jdx/mise-action は下の mise の規則で .mise-bootstrap-version（regex manager）と同じ PR に入る
+      description: "github-actions: actions.lock の artifact を作るので、mise の config の更新と同じ PR にしない",
+      matchManagers: ["github-actions"],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "github-actions",
+    },
+    {
+      // .mise.toml（mise manager）と constraints.ghActionsLock（regex manager）を同じ PR で上げる。
+      // どちらも artifact は要らない（mise.lock は lockfiles-and-checksums.yaml が作る）ので、全部 skip にして
+      // mise の artifact を作らせない
+      description: "gh-actions-lock: .mise.toml と constraints.ghActionsLock を同じ PR で上げる",
+      matchPackageNames: ["github/gh-actions-lock"],
+      groupName: "gh-actions-lock",
       skipArtifactsUpdate: true,
     },
     {
