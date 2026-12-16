@@ -47,6 +47,8 @@ claude-plugins/**
 # タイムアウトしていた。スクリプトは run_onchange_after_ と .tmpl を除いた名前で照合される。ignore した回は
 # 実行も state の記録もされないので、次に端末から apply したときに生成される。スクリプトの中で端末を見て
 # exit 0 すると、その回の中身で state が記録され、次にバージョンが変わるまで作られない。
+# リモート環境の stdin が端末でないことは確かめていない（pty を割り当てて実行する環境では外れない）。
+# install.sh は、apply の前に stdin が端末かをセットアップのログに出す。
 {{- if not stdinIsATTY }}
 12-zsh-completions.sh
 {{- end }}
