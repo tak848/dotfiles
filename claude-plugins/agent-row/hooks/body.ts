@@ -1,8 +1,9 @@
 // subagent の行（AgentRow）の本体を組み立てる。Claude Code の既定の
 // 「name · description · token count」に代えて、モデル・effort・コンテキスト
 // 使用率を出す。以前の go/cmd/cc-subagent-statusline（subagentStatusLine）と
-// 同じ見た目にしてあり、色と幅の扱いは go/internal/colors・go/internal/render に
-// 合わせている。
+// 並びと色を揃えてあり、色と幅の扱いは go/internal/colors・go/internal/render に
+// 合わせている。名前は agent の種類（props の type）で、以前のコマンドに渡って
+// いた type（local_agent）ではない。
 
 import type { AgentInfo, AgentStatus } from 'claude-code'
 

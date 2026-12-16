@@ -239,8 +239,8 @@ cmux には Feed の hook だけを止める設定が無い。`CMUX_CLAUDE_HOOKS
 
 subagent の行は、以前は `subagentStatusLine` のコマンド（`go/cmd/cc-subagent-statusline`）で描いていた。2.1.346 で起動時に `subagentStatusLine is deprecated in favor of mods` と出るようになったので、mods の `ui.render` の `AgentRow`（2.1.326 以降）で描く `claude-plugins/agent-row` に移した。なお changelog の 2.1.323 には「`subagentStatusLine` を削除した」とあるが、2.1.346 のバイナリには実行する処理が残っていて、警告も「将来動かなくなる」という書き方だった。
 
-- 見た目は以前のコマンドと同じ（モデル・effort・使用率のバー・名前・進捗）。色と幅の扱いは `go/internal/colors` / `go/internal/render` を TypeScript に移したもの（`hooks/body.ts`）。本体の文字列（`body`）は SGR と OSC 8 だけ描かれ、行の端で切られる
-- props の `effort` は agent の定義や呼び出しで決めたときだけ来て、session の値を使う subagent では来ない（実機でも来なかった）。そのときは `lastRequest.effort`（直近のリクエストが実際に送った effort）を出すので、最初のリクエストが返るまでは effort が付かない
+- 並びと色は以前のコマンドと同じ（モデル・effort・使用率のバー・名前・進捗）。名前は props の `type`（agent の種類。`general-purpose` など）を出す。以前のコマンドへの入力では `type` が `local_agent` で、agent の種類は `agentType` に別に入っていたので、行の名前は `local_agent` になっていた（2.1.346 で入力を保存して確認）。色と幅の扱いは `go/internal/colors` / `go/internal/render` を TypeScript に移したもの（`hooks/body.ts`）。本体の文字列（`body`）は SGR と OSC 8 だけ描かれ、行の端で切られる
+- props の `effort` は agent の定義や呼び出しで決めたときだけ来て、session の値を使う subagent では来ない（実機でも来なかった。以前のコマンドへの入力でも `effort` は null だった）。そのときは `lastRequest.effort`（直近のリクエストが実際に送った effort）を出すので、最初のリクエストが返るまでは effort が付かない
 - ターミナルの行だけ差し替える。デスクトップや VS Code の行は 1 行に詰めて描かれるので、既定の表示のままにしている
 - 入れ子の行は連結線が 1 段 2 セル使うが、何段目かは props から分からないので 1 段分だけ引く。溢れた分は Claude Code が切る
 - テストは `claude plugin test claude-plugins/agent-row`（CI の `Test Claude Code mods`）。`ui.render` の chain の下に置いたテストの hook で、mod が `next` に渡した `body` を受け取って確かめている。空の `CLAUDE_CONFIG_DIR`（未ログイン）でも通る
