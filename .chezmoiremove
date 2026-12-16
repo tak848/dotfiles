@@ -10,3 +10,8 @@
 */}}
 .config/aquaproj-aqua/aqua.yaml
 .config/aquaproj-aqua/aqua-checksums.json
+{{- /*
+  subagent の行は claude-plugins/agent-row の mod で描くようにした。以前 subagentStatusLine の
+  コマンドとして 45 のスクリプトがビルドしていたバイナリを消す。
+*/}}
+.claude/bin/cc-subagent-statusline

@@ -31,6 +31,12 @@
       "category": "productivity"
     },
     {
+      "name": "agent-row",
+      "description": "ターミナルの subagent の行に、モデル・effort・コンテキスト使用率を出す mod",
+      "source": "./claude-plugins/agent-row",
+      "category": "productivity"
+    },
+    {
       "name": "context7",
       "description": "Context7 Remote MCP for up-to-date, version-specific library documentation",
       "source": "./claude-plugins/context7",

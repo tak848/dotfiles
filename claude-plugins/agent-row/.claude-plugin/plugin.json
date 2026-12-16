@@ -1,0 +1,5 @@
+{
+  "name": "agent-row",
+  "description": "ターミナルの subagent の行に、モデル・effort・コンテキスト使用率を出す mod",
+  "author": { "name": "tak848" }
+}

@@ -19,6 +19,7 @@ package main
 import (
 	"encoding/json/v2"
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -34,6 +35,22 @@ type Window struct {
 	ResetsAt       float64 `json:"resets_at"`
 }
 
+// PromptCache は prompt cache の統計。v2.1.251 以降、main conversation の初回
+// API 応答後に現れる。
+type PromptCache struct {
+	Warm            bool     `json:"warm"`
+	CachingObserved bool     `json:"caching_observed"`
+	TTL             string   `json:"ttl"`
+	ExpiresAt       *float64 `json:"expires_at"`
+	Misses          float64  `json:"misses"`
+	HitRatio        *float64 `json:"hit_ratio"`
+	// LastMissCause は v2.1.260 以降。最初のミスまでと、原因を特定できなかった
+	// ミスの後は null になる。
+	LastMissCause *struct {
+		Causes []string `json:"causes"`
+	} `json:"last_miss_cause"`
+}
+
 // Data は statusLine コマンドに渡る JSON。フィールドの意味と欠落条件は
 // https://code.claude.com/docs/en/statusline.md を参照。
 type Data struct {
@@ -41,6 +58,9 @@ type Data struct {
 		DisplayName string `json:"display_name"`
 	} `json:"model"`
 	ContextWindow struct {
+		// UsedPercentage は v2.1.336 から auto-compact の閾値に対する割合で、
+		// auto-compact が無効なときだけ context_window_size に対する割合になる。
+		// v2.1.346 では整数で来る。
 		UsedPercentage    *float64 `json:"used_percentage"`
 		ContextWindowSize float64  `json:"context_window_size"`
 		CurrentUsage      *struct {
@@ -74,16 +94,8 @@ type Data struct {
 	Thinking struct {
 		Enabled bool `json:"enabled"`
 	} `json:"thinking"`
-	FastMode bool `json:"fast_mode"`
-	// PromptCache は v2.1.251 以降、main conversation の初回 API 応答後に現れる。
-	PromptCache *struct {
-		Warm            bool     `json:"warm"`
-		CachingObserved bool     `json:"caching_observed"`
-		TTL             string   `json:"ttl"`
-		ExpiresAt       *float64 `json:"expires_at"`
-		Misses          float64  `json:"misses"`
-		HitRatio        *float64 `json:"hit_ratio"`
-	} `json:"prompt_cache"`
+	FastMode    bool         `json:"fast_mode"`
+	PromptCache *PromptCache `json:"prompt_cache"`
 	// RateLimits は Pro/Max 加入者と、spend limit を課す gateway 配下でだけ来る。
 	// SpendLimit は gateway 経由のときのみ。
 	RateLimits *struct {
@@ -196,32 +208,119 @@ func renderModelLine(d *Data, width int) string {
 		segs = append(segs, render.Seg(colors.Peach+"⎇ "+wt+colors.Reset, 2))
 	}
 
-	// 使用率がまだ来ていなくても、空のバーと伏せた数値で枠を出す。セッション
-	// 初期や /compact 直後にセグメントごと消えると、次の応答で急に行が伸びる。
+	return render.Join(append(segs, contextSegments(d, width)...), " ", width)
+}
+
+// contextSegments はコンテキスト使用量を 2 つの基準で並べる。
+//
+//	████     ▏ 23% (93k/400k) · 9% of 1000k
+//
+// バーと 1 つ目の % は auto-compact の閾値に対する割合（used_percentage）で、
+// 括弧はその分子と分母。100% で compact が走る。2 つ目は context window 全体に
+// 対する割合。閾値が context window と同じ（auto-compact が無効）なら同じ値に
+// なるので出さない。
+//
+// 使用率がまだ来ていなくても、空のバーと伏せた数値で枠を出す。セッション
+// 初期や /compact 直後にセグメントごと消えると、次の応答で急に行が伸びる。
+func contextSegments(d *Data, width int) []render.Segment {
+	cw := d.ContextWindow
+
 	pct := -1
-	if d.ContextWindow.UsedPercentage != nil {
-		pct = max(0, min(int(*d.ContextWindow.UsedPercentage), 100))
+	if cw.UsedPercentage != nil {
+		pct = max(0, min(int(*cw.UsedPercentage), 100))
 	}
 	pctText := colors.Surface + placeholder + "%" + colors.Reset
 	if pct >= 0 {
 		pctText = render.UsageColor(pct) + strconv.Itoa(pct) + "%" + colors.Reset
 	}
-	segs = append(segs,
+
+	// current_usage は /compact 直後に null になる。そこで 0k と出すと嘘になる
+	// ので、トークン数は null を区別して持つ。
+	tokens := -1.0
+	if u := cw.CurrentUsage; u != nil {
+		tokens = u.InputTokens + u.CacheCreationInputTokens + u.CacheReadInputTokens
+	}
+	used := placeholder
+	if tokens >= 0 {
+		used = kilo(tokens)
+	}
+	limit := placeholder
+	threshold := 0.0
+	if cw.UsedPercentage != nil {
+		if w, ok := compactWindow(tokens, *cw.UsedPercentage, cw.ContextWindowSize); ok {
+			threshold = w
+			limit = kilo(w)
+		}
+	}
+
+	segs := []render.Segment{
 		render.Seg(render.Bar(max(pct, 0), barWidth(width)), 1),
 		render.Seg(pctText, 0),
-	)
-
-	used := placeholder
-	if u := d.ContextWindow.CurrentUsage; u != nil {
-		used = strconv.Itoa(int(u.InputTokens+u.CacheCreationInputTokens+u.CacheReadInputTokens) / 1000)
+		render.Seg(fmt.Sprintf("(%sk/%sk)", used, limit), 1),
 	}
-	size := placeholder
-	if d.ContextWindow.ContextWindowSize > 0 {
-		size = strconv.Itoa(int(d.ContextWindow.ContextWindowSize) / 1000)
-	}
-	segs = append(segs, render.Seg(fmt.Sprintf("(%sk/%sk)", used, size), 1))
 
-	return render.Join(segs, " ", width)
+	if size := cw.ContextWindowSize; size > 0 && threshold < size {
+		whole := placeholder
+		if tokens >= 0 {
+			whole = strconv.Itoa(int(tokens / size * 100))
+		}
+		segs = append(segs, render.Seg(colors.Surface+"· "+colors.Reset+whole+"%"+colors.Surface+" of "+kilo(size)+"k"+colors.Reset, 2))
+	}
+	return segs
+}
+
+// kilo はトークン数を k 単位の整数にする。
+func kilo(tokens float64) string {
+	return strconv.Itoa(int(tokens) / 1000)
+}
+
+// compactWindow は auto-compact の閾値をトークン数で推定する。statusline の
+// 入力に閾値そのものは無く、used_percentage（tokens / 閾値 × 100）も整数に
+// 丸めて来るので、tokens × 100 / used_percentage をそのまま出すと 23% で ±2%
+// ほどずれ、応答のたびに値が揺れる（実際の 400K が 407K になる）。
+//
+// そこで、丸め方が四捨五入でも切り捨てでも成り立つ閾値の範囲を求め、その中で
+// 有効桁の最も少ない値を選ぶ（同じ桁数なら推定値に近いほう）。閾値は 1M の
+// model の auto（400K）や /autocompact 500k のような切りのよい値なので、それに
+// 当たる。範囲は使用量が増えるほど狭まる。context window より大きくはしない。
+// used_percentage が小数で来たときは丸められていないので、そのまま割る。
+func compactWindow(tokens, pct, size float64) (float64, bool) {
+	if tokens <= 0 || pct <= 0 {
+		return 0, false
+	}
+	est := tokens * 100 / pct
+	if pct != math.Trunc(pct) {
+		if size > 0 {
+			est = min(est, size)
+		}
+		return math.Round(est), true
+	}
+
+	lo := tokens * 100 / (pct + 1)   // 切り捨てなら閾値は lo より大きい
+	hi := tokens * 100 / (pct - 0.5) // 四捨五入なら閾値は hi 以下
+	if size > 0 {
+		if lo >= size {
+			return size, true
+		}
+		hi = min(hi, size)
+	}
+	const eps = 1e-9
+	for digits := 1.0; digits <= 6; digits++ {
+		step := math.Pow(10, math.Floor(math.Log10(est))-digits+1)
+		best := 0.0
+		for _, c := range []float64{math.Floor(est/step) * step, math.Ceil(est/step) * step} {
+			if c <= lo*(1+eps) || c > hi*(1+eps) {
+				continue
+			}
+			if best == 0 || math.Abs(c-est) < math.Abs(best-est) {
+				best = c
+			}
+		}
+		if best > 0 {
+			return best, true
+		}
+	}
+	return math.Round(min(est, hi)), true
 }
 
 // cacheSegment は prompt cache の要約を組み立てる。統計が届くのは main
@@ -259,9 +358,55 @@ func cacheSegment(d *Data, now time.Time) string {
 	miss := colors.Surface + "miss0" + colors.Reset
 	if pc.Misses > 0 {
 		miss = colors.Yellow + "miss" + strconv.Itoa(int(pc.Misses)) + colors.Reset
+		if c := missCause(pc); c != "" {
+			miss += colors.Surface + "(" + c + ")" + colors.Reset
+		}
 	}
 
 	return strings.Join([]string{"cache", ttl, state, ratio, miss}, " ")
+}
+
+// missCauseLabels は last_miss_cause.causes の値を短くする。値は Claude Code の
+// 型定義（PromptCacheMissCause）にある閉じた集合だが、知らない値が来たら
+// _changed を落としてそのまま出す。
+var missCauseLabels = map[string]string{
+	"system_prompt_changed":      "system",
+	"tools_changed":              "tools",
+	"model_changed":              "model",
+	"fast_mode_changed":          "fast",
+	"cache_scope_or_ttl_changed": "scope",
+	"betas_changed":              "betas",
+	"effort_changed":             "effort",
+	"thinking_mode_changed":      "thinking",
+	"thinking_display_changed":   "display",
+	"auto_mode_changed":          "auto",
+	"overage_changed":            "overage",
+	"extra_body_changed":         "body",
+	"defer_loading_changed":      "defer",
+	"messages_rewritten":         "rewritten",
+	"ttl_expired_5m":             "ttl5m",
+	"ttl_expired_1h":             "ttl1h",
+	"likely_server_side":         "server",
+	"unknown":                    "?",
+}
+
+// missCause は直近のミスの原因を + でつないで返す。原因が分からないミス
+// （last_miss_cause が null）なら空文字。
+func missCause(pc *PromptCache) string {
+	if pc.LastMissCause == nil {
+		return ""
+	}
+	labels := make([]string, 0, len(pc.LastMissCause.Causes))
+	for _, c := range pc.LastMissCause.Causes {
+		label, ok := missCauseLabels[c]
+		if !ok {
+			label = render.Sanitize(strings.TrimSuffix(c, "_changed"))
+		}
+		if label != "" {
+			labels = append(labels, label)
+		}
+	}
+	return strings.Join(labels, "+")
 }
 
 // rateSegment はレート制限を組み立てる。rate_limits も初回 API 応答までは

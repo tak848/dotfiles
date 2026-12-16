@@ -92,6 +92,10 @@ local mcpAllow = [
     // LSP サーバー。gopls-lazy と同じ 'go' サーバー名なので、有効化するのはどちらか一方だけにする。
     // 'golance@tak848-plugins': true,
     'aws-knowledge@tak848-plugins': true,
+    // subagent の行（実行中だけプロンプトの下に出る行）に、モデル・effort・コンテキスト使用率を出す mod。
+    // 以前の subagentStatusLine のコマンド（go/cmd/cc-subagent-statusline）の置き換え。2.1.346 で
+    // subagentStatusLine は mods に移るよう非推奨になった。
+    'agent-row@tak848-plugins': true,
     // freee Remote MCP (https://mcp.freee.co.jp/mcp)。OAuth 認証が必要なため一律有効化せず、
     // 使うときだけ個別に有効化する。
     // 'freee@tak848-plugins': true,
@@ -101,14 +105,6 @@ local mcpAllow = [
     type: 'command',
     command: '~/.claude/bin/cc-statusline',
     padding: 2,
-  },
-  // subagent パネル（subagent 実行中だけプロンプト下に出る行）の本体を差し替える。
-  // 既定の `name · description · token count` に代えて、モデル・effort・
-  // コンテキスト使用率を出す。statusLine とは別コマンドで、未設定なら既定描画。
-  // ref: https://code.claude.com/docs/en/statusline#subagent-status-lines
-  subagentStatusLine: {
-    type: 'command',
-    command: '~/.claude/bin/cc-subagent-statusline',
   },
   permissions: {
     // 起動は acceptEdits。計画が要るときは /plan か Shift+Tab で plan mode に入る。丁寧に計画させたいリポジトリは、

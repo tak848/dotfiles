@@ -1,7 +1,7 @@
-// Package render は cc-statusline と cc-subagent-statusline が共有する表示
-// ユーティリティを提供する。どちらも Claude Code から stdin で JSON を受け、
-// 幅の限られた 1 行に収める点が共通しているため、幅計算・切り詰め・
-// サニタイズ・セグメント結合をここに集約する。
+// Package render は cc-statusline の表示ユーティリティを提供する。Claude Code
+// から stdin で JSON を受け、幅の限られた 1 行に収めるための幅計算・切り詰め・
+// サニタイズ・セグメント結合をここに集約する。subagent の行を描く mod
+// （claude-plugins/agent-row）は同じ見た目を TypeScript で持っている。
 //
 // 外部依存は持たない。go.sum を空のまま保つことで、chezmoi apply 時と CI の
 // どちらもネットワーク無しでビルドできる状態を維持する。
@@ -360,22 +360,4 @@ func Duration(ms float64) string {
 		s = "0" + s
 	}
 	return strconv.Itoa(secs/60) + ":" + s
-}
-
-// ShortModel はモデル ID を短縮する。claude-sonnet-4-5-20250929 なら sonnet。
-// 未知の形式は原型をそのまま返す（新しいモデルで空になるのを避けるため）。
-func ShortModel(id string) string {
-	id = Sanitize(id)
-	if id == "" {
-		return ""
-	}
-	for _, part := range strings.Split(strings.TrimPrefix(id, "claude-"), "-") {
-		if part == "" {
-			continue
-		}
-		if _, err := strconv.Atoi(part); err != nil {
-			return part
-		}
-	}
-	return id
 }

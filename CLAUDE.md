@@ -210,12 +210,14 @@ cmux には Feed の hook だけを止める設定が無い。`CMUX_CLAUDE_HOOKS
 - cmux の外（クラウドの環境を含む）では `CMUX_BUNDLED_CLI_PATH` が無いので何もしない。既に起動している claude には効かず、新しく開いたターミナルから効く
 - Codex の Feed の hook（`--source codex`）は cmux 側で非同期なので触らない
 
-### statusline（cc-statusline / cc-subagent-statusline）
+### statusline（cc-statusline）と subagent の行（agent-row の mod）
 
-`go/cmd/cc-statusline` が画面下部の statusline を 3 行で描き、`go/cmd/cc-subagent-statusline` が subagent 実行中だけプロンプト下に出るパネルの各行を描く。両者は別設定・別コマンドで、後者を設定しなければ Claude Code 組み込みの `name · description · token count` が使われる。表示ロジックは `go/internal/render` に集約している。
+`go/cmd/cc-statusline` が画面下部の statusline を 3 行で描く。表示ロジックは `go/internal/render` に集約している。subagent の実行中だけプロンプトの下に出る行は、`claude-plugins/agent-row` の mod（後述）が描く。
 
 入力 JSON のスキーマは [公式ドキュメント](https://code.claude.com/docs/en/statusline) にあるが、手元の環境で来るかどうかは別問題なので、実装時に確認した結果を残す。
 
+- `context_window.used_percentage` は 2.1.336 から auto-compact の閾値に対する割合で、auto-compact が無効なときだけ `context_window_size` に対する割合（changelog と docs）。2.1.346 では整数で来る（1M の model で 93,652 トークンのとき `23`。tmux で起動した Claude Code の statusline の入力を保存して確認した）。閾値そのものは入力に無い。1 行目は、バーと 1 つ目の % を auto-compact までの割合にし、括弧の分母に閾値を出し、続けて context window 全体に対する割合を出す（閾値が context window と同じなら出さない）。閾値は `used_percentage` とトークン数から逆算するが、整数に丸められているので割り算だけでは 400K が 407K のように揺れる。`compactWindow` は四捨五入と切り捨てのどちらでも成り立つ範囲を求め、その中で有効桁の最も少ない値を選ぶ。auto（1M の model で 400K）や `/autocompact 500k` のような切りのよい値なら当たるが、推定であることは変わらない
+- `prompt_cache.last_miss_cause.causes` は Claude Code の型定義（mods の `PromptCacheMissCause`）にある閉じた集合で、`missCauseLabels` で短くして `miss2(tools+system)` のように出す。原因を特定できなかったミスでは null（手元の実データでもそうだった）
 - `rate_limits.spend_limit` は Claude apps gateway 配下でのみ生成される。個人の Max 契約では来ないので、読むだけにして表示は成り行きに任せている
 - `permission_mode` は JSON に含まれない。statusline の再実行トリガーではあるが値は渡らないため、表示はできない
 - `remote.session_id` は公式ドキュメントに記載が無いが、remote session では実際に来る
@@ -232,8 +234,15 @@ cmux には Feed の hook だけを止める設定が無い。`CMUX_CLAUDE_HOOKS
 
 - 時刻はすべて絶対時刻で出しているので `refreshInterval` は設定していない。`resets_at` / `expires_at` の到達自体が再実行トリガーなので、イベント駆動だけで表示が古びない。ただし経過時間だけは入力のスナップショットなので、アイドル中は止まって見える
 - OSC 8 ハイパーリンクの可否は環境変数だけで決める（stdout がパイプなので isatty が使えない）。`CC_STATUSLINE_HYPERLINKS` で明示的に上書きでき、`NO_COLOR` や `TERM=dumb` では出さない
-- 失敗時の振る舞いは 2 つで逆にしてある。cc-statusline は無出力だと statusline が黙って消えて壊れたことに気づけないのでエラー行を出し、cc-subagent-statusline は無出力が既定描画へのフォールバックになるので黙って終わる
+- cc-statusline は無出力だと statusline が黙って消えて壊れたことに気づけないので、入力を読めないときはエラー行を出す
 - `run_onchange_after_45-build-statusline.sh.tmpl` の `include` リストから漏れたファイルは、編集しても再ビルドされず古いバイナリが残る。エラーも警告も出ないので、`go/cmd/cc-statusline/buildscript_test.go` が網羅を検証している
+
+subagent の行は、以前は `subagentStatusLine` のコマンド（`go/cmd/cc-subagent-statusline`）で描いていた。2.1.346 で起動時に `subagentStatusLine is deprecated in favor of mods` と出るようになったので、mods の `ui.render` の `AgentRow`（2.1.326 以降）で描く `claude-plugins/agent-row` に移した。なお changelog の 2.1.323 には「`subagentStatusLine` を削除した」とあるが、2.1.346 のバイナリには実行する処理が残っていて、警告も「将来動かなくなる」という書き方だった。
+
+- 見た目は以前のコマンドと同じ（モデル・effort・使用率のバー・名前・進捗）。色と幅の扱いは `go/internal/colors` / `go/internal/render` を TypeScript に移したもの（`hooks/body.ts`）。本体の文字列（`body`）は SGR と OSC 8 だけ描かれ、行の端で切られる
+- ターミナルの行だけ差し替える。デスクトップや VS Code の行は 1 行に詰めて描かれるので、既定の表示のままにしている
+- 入れ子の行は連結線が 1 段 2 セル使うが、何段目かは props から分からないので 1 段分だけ引く。溢れた分は Claude Code が切る
+- テストは `claude plugin test claude-plugins/agent-row`（CI の `Test Claude Code mods`）。`ui.render` の chain の下に置いたテストの hook で、mod が `next` に渡した `body` を受け取って確かめている。実際の描画は、目印を付けた複製を `--plugin-dir` で読み込ませた tmux の中の Claude Code 2.1.346 で、subagent の行が差し替わり使用率が増えていくことを確かめた
 
 ### Stop ゲート（cc-stop-gate / cc-push-guard）
 
@@ -356,13 +365,14 @@ ccgate（`ccgate.libsonnet`）の判定は自然文のルールを LLM が読む
 
 ### Claude Code カスタムマーケットプレイス
 
-dotfiles リポジトリ自体がカスタムマーケットプレイス (`tak848-plugins`) として機能する。MCP サーバーは `claude-plugins/` 配下にプラグインとして定義。
+dotfiles リポジトリ自体がカスタムマーケットプレイス (`tak848-plugins`) として機能する。MCP サーバーと mod（`hooks/hooks.json` の `modules` で読み込む TypeScript のプラグイン。`agent-row` が例）は `claude-plugins/` 配下にプラグインとして定義。
 
 | ファイル | 役割 |
 |---------|------|
 | `.claude-plugin/marketplace.json` | マーケットプレイス定義 |
 | `claude-plugins/{name}/.claude-plugin/plugin.json` | プラグインメタデータ |
 | `claude-plugins/{name}/.mcp.json` | MCP サーバー設定 |
+| `claude-plugins/{name}/hooks/hooks.json` | mod の hooks module（`modules`）。テストは同じプラグインの `*.test.ts` |
 | `dot_claude/settings.jsonnet` の `extraKnownMarketplaces` | マーケットプレイス登録 |
 | `dot_claude/settings.jsonnet` の `enabledPlugins` | プラグイン有効化 |
 
