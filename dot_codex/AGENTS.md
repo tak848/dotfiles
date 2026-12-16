@@ -54,15 +54,12 @@ Always respond in 日本語(japanese).
 
 ## PR artifact
 
-PR の Artifacts タブに HTML や Markdown の文書を添付できる（PR artifact）。`gh pr-artifact`（使い方は `gh pr-artifact <command> --help`）か、GitHub MCP の `pull_request_artifact_read` / `pull_request_artifact_write` で扱う。
+PR の Artifacts タブに HTML や Markdown の文書を添付できる（PR artifact）。`gh pr-artifact` か GitHub MCP の `pull_request_artifact_read` / `pull_request_artifact_write` で扱える。
 
-- 自分で作った PR には、検証の記録を PR artifact で出す。名前は `検証` に固定し、push したら同じ名前で publish し直す。冒頭に確かめた commit の SHA を書き、commit に紐付けずに出す（`gh pr-artifact publish` は `--commit ''`、MCP は `commit_oid` を渡さない。紐付けると、後から commit が足されたときに既定の一覧から外れる）。中身は、実行したコマンドと結果、確かめていないこととその理由
-- 文字だけでは伝わりにくいもの（UI の before/after、構成図、性能の比較、長いログ）があれば、それも PR artifact で出す
-- 形式は HTML を基本にする（人には Markdown より読みやすいため）。表・図・折りたたみで、結論と根拠がすぐ分かる形にする。1 ファイルで完結させ、外部の CSS・JS・画像を読み込まない。スクリーンショットや動画を添付して見せるのが主なものだけ、Markdown で出して `gh pr-artifact publish --attach` で添付する（添付できるのは Markdown だけ）。形式は同じ名前のまま変えられない
-- PR artifact は PR 本文の代わりにしない。要点は本文に書き、本文から PR artifact へのリンク（`gh pr-artifact list` の `url`）を張る。Artifacts タブは preview の機能で見る人が有効にしていないと見えず、PR の timeline にも出ないため
-- ユーザーの PR（自分で作ったものを含む）には、repo を問わず確認なしで publish してよい。ほかの人の PR には確認してから出す
-- public の repo の PR artifact は誰でも読める。公開されていない情報・秘密情報・手元のパスを、本文にも、添付する画像・動画・ログにも載せない。出す前に中身を確かめる
-- 番号を指定した `edit` と `delete` はほかの人の artifact にも効き、`delete` は戻せない。自分の artifact を直すときは同じ名前で publish し直す。`delete` はユーザーに確かめてから行う
+- 自分で作った PR には、何を確かめたか（実行したことと結果、確かめていないこと）や、文字だけでは伝わりにくいもの（before/after、図、比較、長いログ）を PR artifact で出す。人が読むものは HTML を基本にする。ユーザーの PR には確認なしで出してよい
+- PR artifact は PR の画面で気づかれにくいので、要点は PR 本文に書き、本文からリンクする
+- public の repo の PR artifact は誰でも読める。公開されていない情報を載せない
+- repo に独自のやり方（ツール・CI・規約）があればそちらに従う。使えない環境では無理に使わない
 
 ## 散文に不要な改行を入れない
 
