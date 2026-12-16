@@ -259,13 +259,13 @@ jobs:
 
       # リポジトリ専用のファイル（文書・jsonnet のソース・Go のソース等）が配布対象に入っていないか。
       # .chezmoiignore は配布先のパスに照合するので、ソース側のパスで書くと黙って効かずに配布される。
-      # 配布先で読むもの（~/.claude/CLAUDE.md、ccgate の jsonnet 等）は除外リストで許す。
+      # 配布先で読むもの（~/.claude/CLAUDE.md、ccgate の jsonnet、取り込んだ skill の LICENSE 等）は除外リストで許す。
       - name: Verify repository-only files are not distributed
         run: |
           managed="$(chezmoi --source . --destination "$RUNNER_TEMP/chezmoi-home" managed --include files,symlinks)"
           leaked="$(printf '%s\n' "$managed" \
             | grep -E '(^|/)(CLAUDE\.md|AGENTS\.md|README\.md|REVIEW\.md|LICENSE|install\.sh|Taskfile\.yaml|go\.(mod|sum))$|\.(jsonnet|libsonnet)$|^(go|claude-plugins)/' \
-            | grep -v -x -E '\.claude/CLAUDE\.md|\.codex/AGENTS\.md|\.config/tmux/README\.md|\.claude/ccgate\.jsonnet|\.codex/ccgate\.jsonnet|ccgate\.libsonnet' \
+            | grep -v -x -E '\.claude/CLAUDE\.md|\.codex/AGENTS\.md|\.config/tmux/README\.md|\.claude/ccgate\.jsonnet|\.codex/ccgate\.jsonnet|ccgate\.libsonnet|\.claude/skills/yomiyasu/LICENSE' \
             || true)"
           if [ -n "$leaked" ]; then
             echo "Error: リポジトリ専用のファイルが配布対象に入っています。.chezmoiignore に配布先のパスで追加してください:"
