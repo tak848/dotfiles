@@ -35,7 +35,7 @@ var rules = []rule{
 	{
 		word:    "潰す",
 		pattern: regexp.MustCompile(`潰[さしすせそ]`),
-		skip:    []string{"握り", "押し", "叩き", "暇を", "時間を"},
+		skip:    []string{"握り", "押し", "叩き", "食い", "暇を", "時間を"},
 		say:     "「直す」「確かめる」「なくす」。何をしたのかで選ぶ",
 	},
 	{
@@ -75,6 +75,18 @@ var rules = []rule{
 		word:    "配線",
 		pattern: regexp.MustCompile(`配線`),
 		say:     "「繋ぎ込み」。何を何に渡すかを書く（「〜から呼ぶ」「〜に渡す」）",
+	},
+	{
+		// canonical の直訳。repo の用語として使うときは「」で括れば当たらない。
+		word:    "正典",
+		pattern: regexp.MustCompile(`正典`),
+		say:     "canonical な参照先は「SSoT」、canonical form は「正規形」。どれを正とするかを書く",
+	},
+	{
+		// happy path の直訳。
+		word:    "幸福経路",
+		pattern: regexp.MustCompile(`幸福経路`),
+		say:     "「正常系」",
 	},
 }
 
