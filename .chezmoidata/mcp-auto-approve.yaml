@@ -32,7 +32,8 @@ mcpAutoApprove:
       - get_notification_details
       # PR artifact の読み取り（Codex の http_headers で pull_request_artifacts を有効にしたときだけ出る）
       - pull_request_artifact_read
-      # write 系はコメント・Issue だけ（PR の作成・更新は都度確認。pull_request_artifact_write は delete も兼ねるので入れない）
+      # write 系はコメント・Issue・PR artifact だけ（PR の作成・更新は都度確認）
+      - pull_request_artifact_write
       - add_issue_comment
       - issue_write
       - add_reply_to_pull_request_comment
