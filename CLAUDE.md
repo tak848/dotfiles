@@ -74,6 +74,7 @@ mise.lock は実行環境（macOS/Linux）によって結果が異なる[既知�
 | `deny-hint.md` | cc-deny-hint |
 | `ccgate.md` | ccgate の切り替え（`CCGATE_CROSS_REPO` / `CCGATE`） |
 | `book-to-skill.md` | book-to-skill（第三者 skill の uv 加工版） |
+| `yomiyasu.md` | yomiyasu（日本語を推敲する第三者 skill の uv 加工版） |
 | `go.md` | Go の JSON 処理 |
 | `plugins.md` | カスタムマーケットプレイスと Claude Security |
 | `github-actions.md` | 自動更新ワークフロー（Renovate + GitHub Actions）と actions.lock |
