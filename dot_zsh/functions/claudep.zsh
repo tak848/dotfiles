@@ -130,7 +130,7 @@ claudep() {
     # subagent（frontmatter `model: gpt-6-astra`、例: dot_claude/agents/gpt-review.md）には関係ない。Claude Code は
     # model ID をそのまま送り、thinking は main の設定を継承し、effort は frontmatter の effort:（無ければ settings の
     # effortLevel）が output_config.effort になる。この変数の有無で変わらないことを捕捉サーバーで確認済み
-    # （詳細は CLAUDE.md の claudep セクション）。
+    # （詳細は .claude/rules/codex-models.md の claudep の節）。
     local caps="effort,xhigh_effort,thinking,adaptive_thinking,interleaved_thinking"
 
     # CLAUDE_CODE_MAX_CONTEXT_TOKENS は claude-* を名乗る ID には（DISABLE_COMPACT を併用しない限り）効かず、

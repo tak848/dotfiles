@@ -275,7 +275,7 @@ jobs:
           echo "リポジトリ専用のファイルは配布対象に入っていません。"
 
       # marketplace.json と各プラグインの manifest を検証する。version を書かない方針
-      # （CLAUDE.md「Claude Code カスタムマーケットプレイス」）と icon 等の提出向けの warning があるので、
+      # （.claude/rules/plugins.md「Claude Code カスタムマーケットプレイス」）と icon 等の提出向けの warning があるので、
       # --strict は付けずエラーだけで落とす。結果は OS に依存しないので Ubuntu だけで実行する。
       - name: Validate Claude Code plugins
         if: matrix.os == 'ubuntu-latest'
