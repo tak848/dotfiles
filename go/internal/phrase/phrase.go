@@ -28,7 +28,7 @@ var rules = []rule{
 	{
 		word:    "黙って",
 		pattern: regexp.MustCompile(`黙って`),
-		say:     "「気づかないうちに」「何も出さずに」。エラーや通知が出ないと分かっているときだけ「エラーを出さずに」",
+		say:     "「気づかないうちに」「何も出さずに」。エラーや通知が出ないと分かっているときだけ「エラーを出さずに」。人に知らせずに行う意味なら「断らずに」「確認せずに」",
 	},
 	{
 		word:    "潰す",
@@ -48,8 +48,9 @@ var rules = []rule{
 	},
 	{
 		// 「設定が効く（設定が反映される）」は普通の用法なので、効き目をぼかして言う形だけを対象にする。
+		// 「効くのは」「効いているのは」は「この変数が効くのは〜だけ」のように反映の意味でも多く使われるので入れない。
 		word:    "効く",
-		pattern: regexp.MustCompile(`効(?:く|いた|いている|いてる)のは|効いてく|地味に効|(?:ほう|方)が効[かきくけ]`),
+		pattern: regexp.MustCompile(`効いたのは|効いてく|地味に効|(?:ほう|方)が効[かきくけ]`),
 		say:     "何がどう変わるのかを書く（「〜が速くなる」「〜を防げる」「〜の結果が変わる」など）",
 	},
 }
@@ -67,7 +68,8 @@ type Hit struct {
 const excerptRunes = 30
 
 // Find は text から一覧の言い回しを探し、言い回しごとに最初の一致を返す。
-// コード（フェンスの中とインライン）、`>` で始まる引用行、「」『』の中は、語そのものに触れていることが多いので除く。
+// コード（フェンスの中とインライン、HTML の pre と code）、`>` で始まる引用行、「」『』の中は、
+// 語そのものに触れていることが多いので除く。
 func Find(text string) []Hit {
 	masked := mask(text)
 	var hits []Hit
@@ -159,8 +161,14 @@ func mask(text string) string {
 		}
 		start = end + 1
 	}
+	// PR artifact などの HTML では、コードは pre と code の要素に入る。
+	for _, loc := range htmlCode.FindAllStringIndex(text, -1) {
+		blank(loc[0], loc[1])
+	}
 	return string(b)
 }
+
+var htmlCode = regexp.MustCompile(`(?is)<pre\b.*?</pre>|<code\b.*?</code>`)
 
 var pairs = [][2]string{{"「", "」"}, {"『", "』"}}
 
