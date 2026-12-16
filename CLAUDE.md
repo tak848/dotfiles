@@ -89,7 +89,7 @@ mise.lock は実行環境（macOS/Linux）によって結果が異なる[既知�
        ├─ CLI ツール管理: fzf, ripgrep, starship, etc. (aqua backend)
        ├─ 独自ホスティング配布のツール: grok, opencode v2, 1Password CLI (http backend)
        ├─ Python 製 CLI: snowflake-cli (pipx backend / 内部で uv。Python は mise の python 3.13、shims からは除外)
-       ├─ conda-forge のビルドを使う CLI: rsync, mysql-client (conda backend)
+       ├─ conda-forge のビルドを使う CLI: rsync, mysql-client, poppler / ffmpeg / libvips (macOS のみ) (conda backend)
        ├─ npm グローバルパッケージ
        ├─ aqua CLI (github backend。repo ごとの aqua.yaml 用)
        └─ mise bootstrap (macOS のみ): Homebrew の formula / cask と macOS の設定 (dot_config/mise/conf.d/macos.toml)

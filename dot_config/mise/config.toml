@@ -74,6 +74,10 @@ AZ_PYTHON = '{{ env.XDG_DATA_HOME | default(value=env.HOME ~ "/.local/share") }}
 #   im-select が入力モードを変えるたびに呼ぶ）
 # - ほかのツールの実行や install に使うランタイム: node（npm backend のツール）, python（後述）,
 #   ruby（後述。run_onchange_after_30 の mise bootstrap が使う）
+# - os で一部の OS に絞ったもの: poppler, ffmpeg, libvips（macOS だけ）。mise 2026.12.8 は lazy_bins の shim を
+#   os で外した OS でも作り（src/shims.rs の get_desired_shims は os を見ない）、その shim は実体に解決できない。
+#   Linux のリモート環境の PATH に、何も入っていない ffmpeg や pdftotext の shim が並ぶことになる
+#   （同名のコマンドが PATH の後ろにあればそれが使われ、無ければ mise のエラーになる）
 
 # ============================================
 # ランタイム（core backend）
@@ -125,25 +129,11 @@ ruby = { version = "4.0.10", os = ["macos"] }
 # rga依存: PDF（poppler の pdftotext など）とメディアファイル（ffmpeg）の検索用。画像処理の vips も同じ。
 # 以前は Homebrew の formula だったが、Homebrew は最新版しか配らず版を lock できないので、conda-forge のビルドを
 # conda backend で入れる（mise lock が依存ごと URL と checksum を書く）。依存はツールごとに別々に入る。
-# Homebrew で入れていたときと同じく macOS だけに入れる。vips のライブラリ（libvips）は mise のインストール先に入り、
-# /opt/homebrew/lib には置かれない
-"conda:poppler" = { version = "26.12.0", os = ["macos"], lazy = true, lazy_bins = [
-  "pdfattach",
-  "pdfdetach",
-  "pdffonts",
-  "pdfimages",
-  "pdfinfo",
-  "pdfseparate",
-  "pdfsig",
-  "pdftocairo",
-  "pdftohtml",
-  "pdftoppm",
-  "pdftops",
-  "pdftotext",
-  "pdfunite",
-] }
-"conda:ffmpeg" = { version = "9.1.0", os = ["macos"], lazy = true, lazy_bins = ["ffmpeg", "ffplay", "ffprobe"] }
-"conda:libvips" = { version = "8.19.0", os = ["macos"], lazy = true, lazy_bins = ["vips", "vipsedit", "vipsheader", "vipsthumbnail"] }
+# Homebrew で入れていたときと同じく macOS だけに入れ、lazy にしない（lazy tools の節）。vips のライブラリ（libvips）は
+# mise のインストール先に入り、/opt/homebrew/lib には置かれない
+"conda:poppler" = { version = "26.12.0", os = ["macos"] }
+"conda:ffmpeg" = { version = "9.1.0", os = ["macos"] }
+"conda:libvips" = { version = "8.19.0", os = ["macos"] }
 "aqua:jqlang/jq" = "1.8.1"
 "aqua:mikefarah/yq" = { version = "4.55.1", lazy = true, lazy_bins = ["yq"] }
 "aqua:x-motemen/ghq" = { version = "1.12.0", lazy = true, lazy_bins = ["ghq"] }
