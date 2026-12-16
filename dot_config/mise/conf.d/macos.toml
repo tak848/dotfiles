@@ -9,22 +9,18 @@
 
 [bootstrap.macos]
 # パッケージより先に Xcode Command Line Tools があるかを確かめ、無ければ softwareupdate で入れる（sudo が要る）。
-# chezmoi init が git を使うので README の事前条件で手で入れてもらうが、ソースのビルドが要る formula もこれに頼る。
+# chezmoi init が git を使うので README の事前条件で手で入れてもらうが、入っていなければここで入れる。
 # Homebrew をやめる前は Homebrew のインストーラが同じことをしていた
 command_line_tools = true
 
-# Homebrew の formula と cask。mise が bottle や cask の配布物を取得して Homebrew の API の sha256 と照合し、
-# /opt/homebrew と /Applications に入れる。brew コマンドは使わない（Homebrew 本体も入れない）。
-# Homebrew は最新版しか配らないので版は固定できず、値は "latest" にする。
-# mise の [tools] で入れられるもの（aqua / github / conda などにあるもの）はここに書かず、config.toml の [tools] で入れる。
+# Homebrew の cask。mise が cask の配布物を取得して Homebrew の API の sha256 と照合し、/Applications に入れる。
+# brew コマンドは使わない（Homebrew 本体も入れない）。Homebrew は最新版しか配らないので版は固定できず、
+# 値は "latest" にする（mise.lock も [bootstrap] を扱わない）。版を lock するため、mise の [tools] で入れられるもの
+# （aqua / github / conda などにあるもの。CLI の formula は全部これで入れられた）はここに書かず、config.toml の
+# [tools] で入れる。
 # 宣言を消しても入っているものは消えない。`mise bootstrap packages prune` は宣言に無い formula を
 # Homebrew が入れたものごと消すので、中身を --dry-run で確かめてから使う。
 [bootstrap.packages]
-"brew:laishulu/homebrew/macism" = "latest" # 日本語入力切替（im-select.nvim 用）
-"brew:poppler" = "latest" # rga 依存: PDF 検索用（pdftotext）
-"brew:ffmpeg" = "latest" # rga 依存: メディアファイル検索用
-"brew:vips" = "latest" # 画像処理ライブラリ（CLI + libvips）
-
 "brew-cask:ghostty" = "latest" # ターミナル
 # tap の 2 つ（cmux / aerospace）は Homebrew の API のメタデータが無く、mise は tap の Ruby の定義を評価する。
 # そのため Ruby 3 以上が要り、config.toml で版を固定した ruby を使う（macOS の /usr/bin/ruby は 2.6）

@@ -11,7 +11,7 @@ paths:
 
 # macOS のパッケージと設定（mise bootstrap）
 
-macOS の Homebrew の formula / cask と macOS の設定（`defaults write` 相当）は、`dot_config/mise/conf.d/macos.toml` に宣言し、mise の `mise bootstrap` で入れる。Homebrew 本体（brew コマンド）は入れない。mise は bottle や cask の配布物を自分で取得し、Homebrew の API にある sha256 と照合して /opt/homebrew と /Applications に入れる（公式 docs の bootstrap/packages/brew、brew-cask）。
+macOS の Homebrew の formula / cask と macOS の設定（`defaults write` 相当）は、`dot_config/mise/conf.d/macos.toml` に宣言し、mise の `mise bootstrap` で入れる。Homebrew 本体（brew コマンド）は入れない。mise は bottle や cask の配布物を自分で取得し、Homebrew の API にある sha256 と照合して /opt/homebrew と /Applications に入れる（公式 docs の bootstrap/packages/brew、brew-cask）。Homebrew の配布物は版を固定できないので、`[tools]` で入れられる CLI の formula（macism、poppler、ffmpeg、vips）は `dot_config/mise/config.toml` の `[tools]` に移して lock している（後述の「版の固定」）。今 macos.toml に書いているのは cask だけ。
 
 ## 仕組み
 
@@ -26,7 +26,7 @@ macOS の Homebrew の formula / cask と macOS の設定（`defaults write` 相
 
 ## Homebrew が入れたものとの関係
 
-- Homebrew が入れた formula と cask は、mise も入っているものと数える（Homebrew がある Mac で `mise bootstrap packages status` を実行し、宣言した 13 件のうち 11 件が installed になった。残りの tap の 2 件は次の節の Ruby の理由で error になり、Ruby 3 以上がある状態では installed になった）
+- Homebrew が入れた formula と cask は、mise も入っているものと数える（Homebrew がある Mac で `mise bootstrap packages status` を実行し、formula を `[tools]` に移す前に宣言していた 13 件のうち 11 件が installed になった。残りの tap の 2 件は次の節の Ruby の理由で error になり、Ruby 3 以上がある状態では installed になった）
 - Homebrew が入れた cask は mise が触らず、`apply` も `upgrade` もしない（公式 docs の brew-cask の Casks installed by Homebrew）。Homebrew を使っていた Mac では、それらは brew コマンドが残っている間は Homebrew の管理のまま。mise の管理に移すには入れ直す
 - mise が入れた cask は Homebrew から見えず、`brew upgrade` の対象にならない
 - `.zprofile` は `brew shellenv zsh` の出力と同じ環境変数（`HOMEBREW_PREFIX`、PATH の bin / sbin、fpath の site-functions、MANPATH、INFOPATH）を固定で書く。brew コマンドが無いので `brew shellenv` は呼べない。`HOMEBREW_REPOSITORY` は brew 本体の置き場なので外した。mise の brew は Intel の Mac では formula を入れないので、Apple Silicon だけに書く
@@ -35,9 +35,25 @@ macOS の Homebrew の formula / cask と macOS の設定（`defaults write` 相
 
 - Homebrew の API のメタデータを公開していない tap（`manaflow-ai/cmux`、`nikitabobko/tap`）の cask は、mise が tap の Ruby の定義を評価して読む。Ruby 3 以上が要り、PATH 上の ruby（mise の shim は除く）、mise の config の ruby、の順に探し、どちらも無ければ mise が ruby を入れる（mise 2026.12.8 の `crates/mise-system-packages/src/brew/tap.rs` の `ruby_for_metadata` と `src/system/packages_host.rs` の `provision_ruby`）。macOS の /usr/bin/ruby は 2.6 で使えない。mise 2026.12.8 のソースと docs に Homebrew の portable Ruby を探す箇所は見当たらず、Homebrew がある Mac の `status` でも使われなかった
 - config に ruby が無いと mise は最新版を lock に載せずに入れるので、`dot_config/mise/config.toml` に `ruby = { version = "…", os = ["macos"] }` で版を固定して置いている（lock の checksum と Renovate で管理する）。lazy にしないので `run_onchange_after_10` の `mise install --locked` が先に入れる。対話シェルでは mise activate がこの ruby を PATH に足すので、`ruby` は macOS の 2.6 ではなくこの版になる。一時ディレクトリの環境で config の版を 4.0.9 にして ruby の無い状態から `mise bootstrap --only packages` を実行すると、mise は 4.0.9 を入れた（最新は 4.0.10）
-- tap の cask を読むとき、mise は GitHub の API（`/repos/<owner>/homebrew-<tap>/commits/HEAD`）で tap の HEAD の commit を引く。gh がトークンを Keychain に置いていると、mise は gh の hosts.yml からトークンを読めない（公式 docs の dev-tools/github-tokens の If gh keeps its token in the system keyring）。認証なしの上限（IP ごとに 1 時間に 60 回）を使い切ると 403 になり、この Mac の `chezmoi apply` で 30 が 2 件の cask の取得に失敗して exit 1 になった。30 は `run_onchange_after_10` と同じく `gh auth token` を `MISE_GITHUB_TOKEN` に渡す。トークンを渡して `mise bootstrap packages status` を実行すると、13 件すべて installed になった（そのときに認証なしの上限が残っていたかは確かめていない）。手で `mise bootstrap` を実行するときは、mise がトークンを読めるようにしていなければ同じく上限に当たる
+- tap の cask を読むとき、mise は GitHub の API（`/repos/<owner>/homebrew-<tap>/commits/HEAD`）で tap の HEAD の commit を引く。gh がトークンを Keychain に置いていると、mise は gh の hosts.yml からトークンを読めない（公式 docs の dev-tools/github-tokens の If gh keeps its token in the system keyring）。認証なしの上限（IP ごとに 1 時間に 60 回）を使い切ると 403 になり、この Mac の `chezmoi apply` で 30 が 2 件の cask の取得に失敗して exit 1 になった。トークンを渡して `mise bootstrap packages status` を実行すると、（formula を移す前の）13 件すべて installed になった（そのときに認証なしの上限が残っていたかは確かめていない）
+- そのため `dot_config/mise/config.toml` の `[settings]` に `github.credential_command = 'gh auth token --hostname "$MISE_CREDENTIAL_HOST"'` を置き、mise がトークンを要るときに gh に聞くようにした（公式 docs が Keychain の場合に案内している書き方。gh の設定が無いときの `mise token github` も同じ書き方を案内する）。手で `mise bootstrap packages upgrade` などを実行するときもこれで認証される。環境変数のトークンが先に使われ、コマンドが失敗するか何も出さなければ次の取得元に進む（docs）。この Mac で確かめたこと:
+  - mise activate した PATH（gh の実体の bin がある）では、`mise token github` の取得元が `credential_command` になった
+  - PATH を mise の shims と /usr/bin などだけにすると、トークンは見つからなかった。mise はこのコマンドを shims を外した PATH で実行し（docs）、gh は mise の shims からしか見えないため
+  - コマンドが実行された回数を記録すると、`mise env` / `mise hook-env` / `mise ls` では 0 回、`mise token github` で 1 回だった。シェルの起動やプロンプトのたびには実行しない
+- shims だけの PATH で動く run_ スクリプト（mise activate していないシェルからの apply）でも認証されるよう、30 は `run_onchange_after_10` と同じく `gh auth token` を `MISE_GITHUB_TOKEN` に渡すのを続ける（スクリプトが自分で gh の shim を実行するのは問題ない）
 - `--dry-run` と `status` は ruby を入れないので、この 2 件は `requires Ruby 3 or newer` のエラーになる。Homebrew の portable Ruby（3.4.3）を PATH の先頭に置いて `status` を実行すると、2 件とも installed になった（tap の定義を評価できた）
 - mise の設定・データ・キャッシュ・状態のディレクトリを一時ディレクトリに向けた環境（`/opt/homebrew` と `/Applications` は実物）で、30 と同じ `mise bootstrap --only packages,macos-defaults --yes` を stdin を端末にせず実行した。mise が ruby 4.0.10（ビルド済みの tar.gz）を入れ、パッケージはすべて入っている、設定は 14 件すべて set で、終了コードは 0 だった。mise.lock と config は書き換わらず、2 回目は何も入れずに 0 で終わった（ruby を config に置く前の確認）
+
+## 版の固定（formula を [tools] に移した）
+
+- macism は `github:laishulu/macism`。Homebrew の tap の formula（laishulu/homebrew/macism）も同じ GitHub リリースのバイナリ（`macism-arm64` / `macism-x86_64`）を入れているだけで、formula の sha256 と mise lock の checksum は一致した。nvim の im-select が入力モードを変えるたびに呼ぶので lazy にしない
+- poppler / ffmpeg / vips は conda-forge のビルドを `conda:poppler` / `conda:ffmpeg` / `conda:libvips` で入れる。Homebrew で入れていたときと同じく `os = ["macos"]`。一時ディレクトリで lock して入れると、どれも動き（ffmpeg 9.1、pdftoppm 26.12.0、vips 8.19.0）、PATH に出るのは各パッケージのコマンドだけだった（mise は conda の環境の `.mise-bins` に、パッケージ自身のコマンドだけを置く）
+- この 3 件は lazy にしない。mise 2026.12.8 は `lazy_bins` の shim を `os` で外した OS でも作る（`src/shims.rs` の `get_desired_shims` が `os` を見ない）。この Mac の一時ディレクトリで `os = ["linux"]` と `lazy_bins` を書いた conda:ffmpeg を `mise reshim` すると、ffmpeg と ffprobe の shim ができ、`mise which ffmpeg` は失敗した。その shim は、PATH の後ろに同名のコマンドがあればそれ（Homebrew の ffmpeg）を実行し、無ければ `ffmpeg is not a valid shim` で失敗した。lazy にすると Linux のリモート環境の PATH に実体の無い shim が並び、CI（Ubuntu）の `Verify lazy tool shims` も落ちる。lazy にしなければ Mac では `run_onchange_after_10` が入れ、Linux には何も作らない（`os = ["macos"]` の ruby と同じ）
+- conda の 3 件は依存が多い。macOS の 2 プラットフォームだけで、lock に conda の依存が 338 件（macos-arm64 が 178、macos-x64 が 160）、約 127 KB 増える（移す前の `dot_config/mise/mise.lock` は約 200 KB、conda の依存は 192 件）。依存はツールごとに別々に入るので、ディスクは ffmpeg 417 MB、vips 503 MB、poppler 183 MB だった
+- vips のライブラリ（libvips）は mise のインストール先に入り、/opt/homebrew/lib には置かれない。/opt/homebrew の libvips にリンクするもの（ruby-vips など）は、Homebrew で入れていない Mac では見つからない
+- Homebrew で入れていた Mac では、Homebrew の版（/opt/homebrew/bin）も残る。対話シェルでは mise が入れたツールの bin と mise の shims が /opt/homebrew より前にあるので、mise の版が使われる（`.claude/rules/mise.md` の lazy tools）
+- cask は `[tools]` に移せない。mise の `macos-app:` は URL と sha256 を書けば版を固定できるが、入れるのは app bundle だけで、pkg の multipass は入れられず、cmux と aerospace は cask の `binary`（CLI）が入らなくなる。Renovate も追えない。9 件のうち 6 件（ghostty、macvim、obsidian、claude、codex-app、dia）はアプリ自身が更新するので、固定しても入れた後に変わる
+- conda-forge のビルドと Homebrew のビルドで、使える機能（ffmpeg のコーデックなど）が同じかは確かめていない
 
 ## macOS の設定
 
@@ -47,4 +63,4 @@ macOS の Homebrew の formula / cask と macOS の設定（`defaults write` 相
 
 ## 確かめていないこと
 
-- まっさらな Mac で mise が formula / cask を新しく入れるところ（この Mac では Homebrew が入れたものを認識しただけ）。特に、pkg の multipass と、tap の formula の macism（bottle があるかは確かめていない）
+- まっさらな Mac で mise が cask を新しく入れるところ（この Mac では Homebrew が入れたものを認識しただけ）。特に、pkg の multipass

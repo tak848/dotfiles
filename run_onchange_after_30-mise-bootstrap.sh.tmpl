@@ -19,9 +19,10 @@ macOS 以外と、stdin が端末でない apply（install.sh を流す自動の
 # .zshenv はもう設定しないが、更新前に開いたシェルから chezmoi update を実行すると古い値を受け継ぐので外す。
 unset MISE_GLOBAL_CONFIG_FILE
 
-# tap の cask（cmux / aerospace）を読むとき、mise は GitHub の API で tap の HEAD の commit を引く。gh がトークンを
-# Keychain に置いていると mise は読めず（gh の hosts.yml しか見ない）、認証なしの上限（1 時間に 60 回）に当たると
-# 失敗する。run_onchange_after_10 と同じく gh のトークンを渡す。
+# tap の cask（cmux / aerospace）を読むとき、mise は GitHub の API で tap の HEAD の commit を引く。トークンが無いと
+# 認証なしの上限（1 時間に 60 回）に当たったときに失敗する。gh がトークンを Keychain に置いていると mise は gh の
+# hosts.yml から読めず、config.toml の github.credential_command は gh を mise の shims を外した PATH で探すので、
+# mise activate していないシェルから apply すると見つからない。run_onchange_after_10 と同じく gh のトークンを渡す。
 if command -v gh &> /dev/null; then
     token=$(gh auth token 2>/dev/null || true)
     if [[ -n "$token" ]]; then

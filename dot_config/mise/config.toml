@@ -25,6 +25,17 @@ shims.exclude = [
   "python3.13",
   "python3.13-config",
 ]
+# mise が GitHub の API を使うとき（mise bootstrap が tap の cask を読むときなど）のトークンを gh から取る。
+# mise は gh の hosts.yml のトークンを自分で読むが、gh がトークンを Keychain に置いているとそこには無いので、
+# gh に聞く（公式 docs の dev-tools/github-tokens の "If gh keeps its token in the system keyring"）。
+# 環境変数のトークン（MISE_GITHUB_TOKEN / GITHUB_TOKEN）があればそちらが先に使われ、コマンドが失敗するか
+# 何も出さなければ mise は次の取得元に進む。mise はトークンが要るときにだけ実行し、mise env や hook-env では実行しない。
+# mise はこのコマンドを mise の shims を外した PATH で実行するので、gh が shims からしか見えないとき
+# （mise activate していないシェルから実行した run_ スクリプトなど）は見つからずに失敗する。そのため
+# run_onchange_after_10 / 30 は、gh auth token を MISE_GITHUB_TOKEN に渡すのを続ける。
+# global の設定でしか効かない（global_only）ので、repo の dot_config/mise で mise を実行すると（CI の mise lock など）
+# project の設定として読まれ、mise は「non-global config ... is ignored」と警告を出して無視する。
+github.credential_command = 'gh auth token --hostname "$MISE_CREDENTIAL_HOST"'
 
 [env]
 # aube (mise の npm backend が内部で使う) の trustPolicy=no-downgrade が
@@ -59,9 +70,14 @@ AZ_PYTHON = '{{ env.XDG_DATA_HOME | default(value=env.HOME ~ "/.local/share") }}
 #   Azure CLI（run_onchange_after_15 が mise where で場所を引く）, pup, task, temporal, jsonnet, go, claude
 # - シェルの起動で呼ぶもの: direnv, starship, fzf, zoxide
 # - ほかのプログラムが裏で呼ぶもの: ccgate と jq（Claude Code / Codex の hook）, gh と git-credential-manager
-#   （git の credential helper）, CLIProxyAPI（claudex / claudep は起動を 5 秒しか待たない）
+#   （git の credential helper）, CLIProxyAPI（claudex / claudep は起動を 5 秒しか待たない）, macism（nvim の
+#   im-select が入力モードを変えるたびに呼ぶ）
 # - ほかのツールの実行や install に使うランタイム: node（npm backend のツール）, python（後述）,
 #   ruby（後述。run_onchange_after_30 の mise bootstrap が使う）
+# - os で一部の OS に絞ったもの: poppler, ffmpeg, libvips（macOS だけ）。mise 2026.12.8 は lazy_bins の shim を
+#   os で外した OS でも作り（src/shims.rs の get_desired_shims は os を見ない）、その shim は実体に解決できない。
+#   Linux のリモート環境の PATH に、何も入っていない ffmpeg や pdftotext の shim が並ぶことになる
+#   （同名のコマンドが PATH の後ろにあればそれが使われ、無ければ mise のエラーになる）
 
 # ============================================
 # ランタイム（core backend）
@@ -110,6 +126,14 @@ ruby = { version = "4.0.10", os = ["macos"] }
 "aqua:phiresky/ripgrep-all" = { version = "0.10.10", lazy = true, lazy_bins = ["rga", "rga-fzf", "rga-fzf-open"] }
 # rga依存: ドキュメント変換（docx, epub, odt等）
 "github:jgm/pandoc" = { version = "3.14", lazy = true, lazy_bins = ["pandoc", "pandoc-lua", "pandoc-server"] }
+# rga依存: PDF（poppler の pdftotext など）とメディアファイル（ffmpeg）の検索用。画像処理の vips も同じ。
+# 以前は Homebrew の formula だったが、Homebrew は最新版しか配らず版を lock できないので、conda-forge のビルドを
+# conda backend で入れる（mise lock が依存ごと URL と checksum を書く）。依存はツールごとに別々に入る。
+# Homebrew で入れていたときと同じく macOS だけに入れ、lazy にしない（lazy tools の節）。vips のライブラリ（libvips）は
+# mise のインストール先に入り、/opt/homebrew/lib には置かれない
+"conda:poppler" = { version = "26.12.0", os = ["macos"] }
+"conda:ffmpeg" = { version = "9.1.0", os = ["macos"] }
+"conda:libvips" = { version = "8.19.0", os = ["macos"] }
 "aqua:jqlang/jq" = "1.8.1"
 "aqua:mikefarah/yq" = { version = "4.55.1", lazy = true, lazy_bins = ["yq"] }
 "aqua:x-motemen/ghq" = { version = "1.12.0", lazy = true, lazy_bins = ["ghq"] }
@@ -127,6 +151,10 @@ ruby = { version = "4.0.10", os = ["macos"] }
 
 # エディタ・ターミナル
 "aqua:neovim/neovim" = { version = "0.13.0", lazy = true, lazy_bins = ["nvim"] }
+# 日本語入力の切り替え（nvim の im-select が呼ぶ。.chezmoidata/im-select.yaml）。macOS 専用。
+# Homebrew の tap の formula（laishulu/homebrew/macism）も、同じ GitHub リリースのバイナリを入れているだけなので、
+# github backend で入れて版を lock する
+"github:laishulu/macism" = { version = "v4.0.0", os = ["macos"] }
 "github:tmux/tmux-builds" = { version = "v3.8", lazy = true, lazy_bins = ["tmux"] }
 "aqua:arl/gitmux" = { version = "0.11.5", lazy = true, lazy_bins = ["gitmux"] }
 
