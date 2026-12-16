@@ -40,16 +40,7 @@ mise ls-remote <backend>:<tool> | tail -5
 例: `mise ls-remote aqua:phiresky/ripgrep-all | tail -5`
 
 ### 4. config.toml編集
-`dot_config/mise/config.toml`を読み、適切なセクションに追加：
-
-| Backend | セクション | 形式 |
-|---------|-----------|------|
-| core | ランタイム | `tool = "version"` |
-| aqua | CLI ツール（aqua backend） | `"aqua:org/repo" = "version"` |
-| github | aqua CLI（github backend） | `"github:org/repo" = "version"` |
-| npm | npm グローバルパッケージ | `"npm:package" = "version"` |
-| go | Language Server 等 | `"go:package" = "version"` |
-| cargo | Rust ツール | `"cargo:crate" = "version"` |
+`dot_config/mise/config.toml`を読み、`# ===` で囲まれた節の見出しと既存のツールの並びを見て、同じ種類のツールが置かれている節に追加する。書式は core backend が `tool = "version"`、それ以外が `"<backend>:<name>" = "version"`（例: `"aqua:org/repo" = "version"`）。
 
 既存ツールとの重複をチェックすること。
 
