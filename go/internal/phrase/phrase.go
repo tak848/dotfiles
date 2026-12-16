@@ -20,8 +20,6 @@ type rule struct {
 	pattern *regexp.Regexp
 	// skip は、一致の直前がこれで終わるなら一致としない言い方（「握り潰す」「取り逃がす」のような定着した言い方）。
 	skip []string
-	// skipAfter は、一致の直後がこれで始まるなら一致としない言い方（「窓口」のような別の語）。
-	skipAfter []string
 	// say は言い換えの例。
 	say string
 }
@@ -57,12 +55,10 @@ var rules = []rule{
 	},
 	// ここから下は英語の技術用語の直訳（グローバルの CLAUDE.md の「技術用語を直訳しない」）。
 	{
-		// time window / deploy window の直訳。「窓口」「検索窓」「窓関数」は別の語なので除く。
-		word:      "窓",
-		pattern:   regexp.MustCompile(`窓`),
-		skip:      []string{"検索"},
-		skipAfter: []string{"口", "関数"},
-		say:       "何の間かを書く（「デプロイが終わるまでの数分間」「移行の間」）。画面や context の window は「ウィンドウ」",
+		// window の直訳。技術の文章で「窓」と書くことは無いので、「窓口」「検索窓」「窓関数」も含めて全部当てる。
+		word:    "窓",
+		pattern: regexp.MustCompile(`窓`),
+		say:     "window は window と書く（「デプロイの window」「rolling window」「コンテキストウィンドウ」「ウィンドウ関数」）。検索窓は「検索ボックス」、窓口は「問い合わせ先」「担当」",
 	},
 	{
 		// notification / notify の直訳。
@@ -111,7 +107,7 @@ func Find(text string) []Hit {
 	for _, r := range rules {
 		var hit Hit
 		for _, loc := range r.pattern.FindAllStringIndex(masked, -1) {
-			if skipped(text[:loc[0]], r.skip) || skippedAfter(text[loc[1]:], r.skipAfter) {
+			if skipped(text[:loc[0]], r.skip) {
 				continue
 			}
 			if hit.Count == 0 {
@@ -127,7 +123,7 @@ func Find(text string) []Hit {
 }
 
 // Guide は差し戻し文の締めに使う、何をすべきかの説明。
-const Guide = "比喩の動詞は、何が起きたのか・何をしたのかを、その出来事の言葉で書け。英語の直訳の語は、その分野で慣用されている語かカタカナ語で書け。どちらも、読み手は元の意味を自分で補うことになり、補い方によって意味がずれる。コードの中、`>` の引用、「」の中で語そのものに触れている箇所は対象外。"
+const Guide = "比喩の動詞は、何が起きたのか・何をしたのかを、その出来事の言葉で書け。英語の直訳の語は、その分野で慣用されている語か、カタカナ語か英語のままで書け。どちらも、読み手は元の意味を自分で補うことになり、補い方によって意味がずれる。コードの中、`>` の引用、「」の中で語そのものに触れている箇所は対象外。"
 
 // Format は hits を差し戻し文の箇条書きにする。
 func Format(hits []Hit) string {
@@ -152,15 +148,6 @@ func Format(hits []Hit) string {
 func skipped(before string, skip []string) bool {
 	for _, s := range skip {
 		if strings.HasSuffix(before, s) {
-			return true
-		}
-	}
-	return false
-}
-
-func skippedAfter(after string, skip []string) bool {
-	for _, s := range skip {
-		if strings.HasPrefix(after, s) {
 			return true
 		}
 	}
