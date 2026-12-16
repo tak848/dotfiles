@@ -34,3 +34,4 @@ paths:
 - push 対象の probe は dry-run。probe にだけ `--verbose` を付ける（`--quiet` のままだと Git が porcelain の更新行を省き、送信先を検査できない）。成功した probe の更新ゼロ件は正常扱い。probe 用の `--no-verify` も含め、本番の push の引数は変更しない。既知の Git 拒否（送信元 ref 不在、upstream 未設定、non-fast-forward）も hook からは返さず、本来の Git の実行結果に任せる。照会失敗やタイムアウトを通す best-effort の確認であり、すべての push を防ぐものではない（Bash ツール以外の経路の push は見ない）
 - push 前の確認は `gitstate.PushTimeout`（30秒）の制限時間内に、すべての照会を行う。期限内に確認できなければ無出力で通常の処理へ戻す。外側の hook は終了処理と返答の猶予を含め40秒。呼び出し元がより短い期限を指定した場合はそちらを守る。本来の git push の制限時間、Stop 側の制限時間と失敗時の停止判定は変更しない
 - 既存 `cc-stop` は非同期の読み上げで別機能。Stop ゲートに `async` を付けると停止制御できない。ローカル設定に旧ゲートが残っていてもグローバル版で上書きされないので、展開時は二重登録を確認する
+- ターン最後の text の比喩の動詞の言い回しも、このゲートが確かめる（`decide.go` の `decide`）。仕組みと一覧は `.claude/rules/phrase-check.md`

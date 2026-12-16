@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/tak848/dotfiles/go/internal/gitstate"
+	"github.com/tak848/dotfiles/go/internal/phrase"
 	"github.com/tak848/dotfiles/go/internal/render"
 )
 
@@ -15,9 +16,11 @@ type facts struct {
 	// ExternalWait は、ホストが turn の外の出来事を新しい turn として届ける環境か（main.go の externalWaitEnv）。
 	ExternalWait bool
 	// StopHookActive は、Stop hook による継続中か（Stop 入力の stop_hook_active）。
-	// 背景作業の無い作業待機を ExternalWait で通すときだけ使い、ほかの判定には使わない。
+	// 背景作業の無い作業待機を ExternalWait で通すときと、言い回しの確認を 1 ターン 1 回にするときだけ使う。
 	StopHookActive bool
-	Issues         []string
+	// PhraseCheck は、比喩の動詞の言い回しを確かめるか（main.go の phraseCheckEnv）。
+	PhraseCheck bool
+	Issues      []string
 }
 
 // askQuestion は、質問の手順を示す 1 文。完遂確認・plan mode・Git の差し戻しで共通に使う。
@@ -79,7 +82,29 @@ func tellReason(m message, plan bool) string {
 	return s + "実際に残っている作業があれば、今実行してください。残作業が無い（否定文などで一致した）なら、その表現を使わずに事実を書き、署名し直してください。"
 }
 
+// rewriteText は、言い回しのほかに差し戻す理由が無いときの締め。
+const rewriteText = "言い回しを直して、最後の text を書き直せ。読み手に渡る報告は書き直した text になるので、内容を省かずに書き、署名は同じ形式で最終行に付け直せ。"
+
+// maxPhraseBytes は言い回しの差し戻し文の上限。後ろに続く完遂確認の指示が maxReasonBytes で切れないようにする。
+const maxPhraseBytes = 1500
+
+// decide は完遂の判定に、比喩の動詞の言い回しの確認を足す。言い回しの確認は、
+// Stop hook による継続中でない（このターンでまだ差し戻していない）ときだけ行う。書き直した text は
+// stop_hook_active が true で届くので、言い回しが残っていても繰り返し差し戻さない。
+// 質問予告は判断材料を書き直させると AskUserQuestion の前に text が入るので、確かめない。
 func decide(f facts) decision {
+	d := decideCompletion(f)
+	if !f.PhraseCheck || f.StopHookActive || f.Message.Signature == question || len(f.Message.Phrases) == 0 {
+		return d
+	}
+	reason := clip("【言い回しを書き直せ】最後の text に、出来事を比喩で言う動詞がある。\n"+phrase.Format(f.Message.Phrases)+"\n"+phrase.Guide, maxPhraseBytes)
+	if d.Decision == "" {
+		return block(reason + "\n" + rewriteText)
+	}
+	return block(reason + "\n\n" + d.Reason)
+}
+
+func decideCompletion(f facts) decision {
 	plan := f.Mode == "plan"
 	// 質問はユーザーに判断を委ねる正当な中断なので、離脱表現も Git の状態も問わない。
 	// 判断材料には「残りは」「次のステップ」のような語が自然に入る。

@@ -114,3 +114,44 @@ func TestFinalTextIsTheReport(t *testing.T) {
 		t.Fatalf("askNow must stay a bare AskUserQuestion instruction: %s", d.Reason)
 	}
 }
+
+// 比喩の動詞の言い回しは、このターンでまだ差し戻していないときだけ、ほかの理由と合わせて 1 回差し戻す。
+// 質問予告は確かめない。書き直した text（stop_hook_active が true）と、無効にしたときは通す。
+func TestPhraseCheck(t *testing.T) {
+	t.Parallel()
+	signed := analyze("設定は黙って無視される。\n調査完了: 設定の扱いを調べた")
+	if len(signed.Phrases) != 1 {
+		t.Fatalf("phrases = %v", signed.Phrases)
+	}
+	first := decide(facts{Mode: "default", Message: signed, PhraseCheck: true})
+	if first.Decision != "block" || !strings.Contains(first.Reason, "「黙って」") || !strings.HasSuffix(first.Reason, rewriteText) {
+		t.Fatalf("first = %+v", first)
+	}
+	for name, f := range map[string]facts{
+		"rewritten": {Mode: "default", Message: signed, PhraseCheck: true, StopHookActive: true},
+		"disabled":  {Mode: "default", Message: signed},
+	} {
+		if d := decide(f); d != (decision{}) {
+			t.Errorf("%s: got=%+v want pass", name, d)
+		}
+	}
+
+	// ほかの理由で差し戻すときは、言い回しを先に置き、完遂確認の指示を後ろに残す。
+	unsigned := analyze("設定は黙って無視される。")
+	d := decide(facts{Mode: "default", Message: unsigned, PhraseCheck: true})
+	if !strings.HasPrefix(d.Reason, "【言い回しを書き直せ】") || !strings.HasSuffix(d.Reason, completionCheck) {
+		t.Errorf("unsigned = %+v", d)
+	}
+
+	// 質問予告は判断材料を書き直させない。
+	ask := analyze("安全側に倒すかを決めたい。\n質問予告: 倒す側を決める")
+	if d := decide(facts{Mode: "default", Message: ask, PhraseCheck: true}); d != block(askNow) {
+		t.Errorf("question = %+v", d)
+	}
+
+	// 引用やコードの中の語は対象外。
+	quoted := analyze("「黙って」を `黙って` と書かない。\n調査完了: 書き方を調べた")
+	if d := decide(facts{Mode: "default", Message: quoted, PhraseCheck: true}); d != (decision{}) {
+		t.Errorf("quoted = %+v", d)
+	}
+}

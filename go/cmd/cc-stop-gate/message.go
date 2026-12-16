@@ -3,6 +3,8 @@ package main
 import (
 	"regexp"
 	"strings"
+
+	"github.com/tak848/dotfiles/go/internal/phrase"
 )
 
 type signature uint8
@@ -23,6 +25,8 @@ type message struct {
 	// Tell は一致した語、Excerpt はその前後を含む同じ行の抜粋。
 	// 差し戻し文で、本文のどこが一致したかを示すために使う。
 	Tell, Excerpt string
+	// Phrases は、出来事を比喩で言う動詞の言い回し（go/internal/phrase）。署名の行も含めて探す。
+	Phrases []phrase.Hit
 }
 
 const excerptRunes = 30
@@ -72,6 +76,7 @@ func analyze(text string) message {
 		result.Tell = checked[loc[0]:loc[1]]
 		result.Excerpt = excerpt(checked, loc[0], loc[1])
 	}
+	result.Phrases = phrase.Find(text)
 	return result
 }
 

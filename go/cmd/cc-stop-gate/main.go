@@ -30,6 +30,10 @@ const (
 // 書き直された作業待機（stop_hook_active が true）を通す。待つ相手が実在するかは確かめない。
 const externalWaitEnv = "CC_STOP_GATE_EXTERNAL_WAIT"
 
+// phraseCheckEnv は、比喩の動詞の言い回しの確認（decide.go の decide）だけを止める設定。
+// cc-phrase-check と同じ変数で、0 / false / off / no で無効になる。
+const phraseCheckEnv = "CC_PHRASE_CHECK"
+
 type input struct {
 	Event       string  `json:"hook_event_name"`
 	Mode        string  `json:"permission_mode"`
@@ -82,7 +86,9 @@ func run(stdin io.Reader, stdout io.Writer, env lookupEnv, check checkFunc) int 
 
 	message := analyze(*in.LastMessage)
 	externalWait, _ := env(externalWaitEnv)
+	phraseCheck, _ := env(phraseCheckEnv)
 	f := facts{
+		PhraseCheck:    !disabled(phraseCheck),
 		CWD:            in.CWD,
 		Mode:           in.Mode,
 		Message:        message,
