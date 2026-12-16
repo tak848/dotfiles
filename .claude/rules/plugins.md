@@ -27,10 +27,12 @@ dotfiles リポジトリ自体がカスタムマーケットプレイス (`tak84
 
 ## Claude Security（uv 専用のローカル加工版）
 
-`security-uv@tak848-plugins` だけを使い、公式版とは二重導入しない。`claude-` は第三者プラグインの予約プレフィックスなので、生成 manifest と内部の namespace も `security-uv` に揃える。本体は公開 repo に vendor せず、`go/cmd/cc-claude-security-source` が `anthropics/claude-plugins-official` の固定 SHA `ea10b213686c90bb1984b2016937310e05336cf3` から `plugins/claude-security/` を取得・加工する。取得したコード・setup・hooks は生成時には実行せず、LICENSE/NOTICE は保持する。
+`security-uv@tak848-plugins` だけを使い、公式版とは二重導入しない。`claude-` は第三者プラグインの予約プレフィックスなので、生成 manifest と内部の namespace も `security-uv` に揃える。本体は公開 repo に vendor せず、`go/cmd/cc-claude-security-source` が `anthropics/claude-plugins-official` の固定 SHA（`main.go` の `upstreamRevision`）から `plugins/claude-security/` を取得・加工する。取得したコード・setup・hooks は生成時には実行せず、LICENSE/NOTICE は保持する。
 
 - command source は `"$HOME/.claude/bin/cc-claude-security-source"`（timeout 180 秒、mode `copy`）。`run_onchange_after_45-build-statusline.sh.tmpl` がバイナリをビルドし、50 のスクリプトが user scope にインストールする。両スクリプトは生成処理のソース変更も検知する
 - command source の version は生成物の内容のハッシュで決まる（manifest に version があれば `<version>-<ハッシュ>`。marketplace エントリの version は無視される。公式 docs plugins/loading "How Claude Code computes the version"）。生成 manifest に上流の version を残しても更新は止まらない。導入済みへの install は command を実行せず、セッションごとの再実行は有効なプラグインにしか走らないので、既定で無効な security-uv を更新するのは 50 の `claude plugin update security-uv@tak848-plugins` だけ
 - catalog と生成 manifest の `defaultEnabled: false` で初回無効にする。settings に強制的な false は追加せず、必要なときだけ明示的に有効化する
 - プラグインが管理する Python の入口は `uv run --no-project --no-config --python 3.13 python3` に統一し、直呼びへの fallback はしない。保証範囲はプラグイン内の入口であり、スキャン先の任意 repo の make/shell 内部まで保証するものではない
+- 固定 SHA は Renovate が上げる（`.github/renovate.json5`）。上流にはタグが無く、main は別のプラグインの変更でも進むので、GitHub の API で `plugins/claude-security` を変えた commit の一覧を引く custom datasource（`claude-security`）で追う。version はその commit の committer の日時（`年.月日.時分秒`、UTC）で、`main.go` の `// renovate:` のコメントに書き、digest に SHA を入れる。groupName は `claude-security` で、ほかの更新と別の PR になる。PR の diff は SHA の 1 行だけなので、上流の変更は PR の release notes にある commit のリンクから読む
+- CI（`ci.yaml` の `Verify Claude Security transform with the pinned upstream`、Ubuntu）は、`CC_SECURITY_UPSTREAM_FETCH=1` で `TestPinnedUpstream` を実行し、固定 SHA の上流を `fetch` と同じ方法で取得して変換できるかを確かめる。取得したコードは実行しない。上流の形が変わって変換が通らないと、Renovate の PR がここで落ちるので、`transform.go` を直してから merge する（配布先の 50 のスクリプトで生成に失敗する前に気づくため）
 - pin や変換処理を更新するときは `go test ./go/...` に加え、専用一時ディレクトリで固定 SHA の実データの取得・変換だけを検証する。hook/manifest の JSON、Python 直呼びの残存、初回無効を確認し、スキャン・実環境への install/enable や chezmoi update/apply は検証として実行しない

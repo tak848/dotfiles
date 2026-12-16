@@ -175,6 +175,66 @@ jobs:
           go test ./go/...
           go build ./go/...
 
+      # Claude Security の固定した上流の commit を取得し、配布先と同じ変換ができるかを確かめる（取得したコードは実行しない）。
+      # Renovate が固定 SHA を上げた PR で、上流の形が変わって変換が通らなくなったことに、配布先の生成で失敗する前に気づくため
+      - name: Verify Claude Security transform with the pinned upstream
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          CC_SECURITY_UPSTREAM_FETCH: "1"
+        run: go test -count=1 -run TestPinnedUpstream ./go/cmd/cc-claude-security-source
+
+      # dot_claude/skills/yomiyasu/ が、go/cmd/yomiyasu-vendor が固定した上流の版から作るものと同じか。手で書き換えたものと、
+      # 版を上げたあとの作り直し忘れを検出する。Renovate の PR では vendor-yomiyasu.yaml が作り直して commit するまで落ちる
+      - name: Verify vendored yomiyasu matches the pinned upstream
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          go run ./go/cmd/yomiyasu-vendor
+          changed="$(git status --porcelain -- dot_claude/skills/yomiyasu)"
+          if [ -n "$changed" ]; then
+            echo "Error: dot_claude/skills/yomiyasu が固定した上流の版から作るものと違います。go run ./go/cmd/yomiyasu-vendor で作り直してください:"
+            echo "$changed"
+            git diff --stat -- dot_claude/skills/yomiyasu
+            exit 1
+          fi
+          echo "dot_claude/skills/yomiyasu は固定した上流の版と一致しています。"
+
+      # yomiyasu の検査のスクリプトを、SKILL.md の allowed-tools に書いた uv の形のまま見本の文章に実行する。
+      # -I で隣のモジュールを読めるか、check が lint と diff を子プロセスで動かせるか、run の記録を verify で照合できるかを見る
+      - name: Smoke test yomiyasu scripts through uv
+        run: |
+          set -euo pipefail
+          skill_dir="$PWD/dot_claude/skills/yomiyasu"
+          rule="$(sed -n 's/^allowed-tools: Bash(\([^)]*\)).*/\1/p' "$skill_dir/SKILL.md")"
+          runner="${rule%% \$\{CLAUDE_SKILL_DIR\}*}"
+          case "$runner" in
+            "uv run "*) ;;
+            *) echo "Error: allowed-tools の先頭のルールが uv の形ではありません: $rule"; exit 1 ;;
+          esac
+          read -ra cmd <<< "$runner"
+          work="$RUNNER_TEMP/yomiyasu-smoke"
+          mkdir -p "$work"
+          cd "$work"
+          export YOMIYASU_STATE_DIR="$RUNNER_TEMP/yomiyasu-state"
+          printf '# 概要\n\nこの変更はパフォーマンスに大きく効いてくる。設定を deny に倒すことで、未確認の項目を潰す。\n' > src.md
+          printf '# 概要\n\nこの変更で性能が上がる。設定を deny にして、未確認の項目を確かめる。\n' > final.md
+          echo "=== lint"
+          "${cmd[@]}" "$skill_dir/scripts/yomiyasu_lint.py" src.md
+          echo "=== check run"
+          run_out="$("${cmd[@]}" "$skill_dir/scripts/yomiyasu_check.py" run --source src.md --final final.md --fact-gaps)"
+          echo "$run_out"
+          if grep -q '子プロセスを動かせません' <<< "$run_out"; then
+            echo "Error: check が lint か diff を起動できませんでした"
+            exit 1
+          fi
+          echo "=== check verify"
+          verify_out="$("${cmd[@]}" "$skill_dir/scripts/yomiyasu_check.py" verify --final final.md)"
+          echo "$verify_out"
+          first_line="$(head -n 1 <<< "$verify_out")"
+          if [[ "$first_line" != *ハッシュが記録と合いました* ]]; then
+            echo "Error: verify の 1 行目に「ハッシュが記録と合いました」がありません"
+            exit 1
+          fi
+
       # Go の静的解析。設定は .golangci.yml。結果は OS に依存しないので Ubuntu だけで実行する
       - name: Lint Go
         if: matrix.os == 'ubuntu-latest'

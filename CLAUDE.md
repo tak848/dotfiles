@@ -108,6 +108,7 @@ mise.lock は実行環境（macOS/Linux）によって結果が異なる[既知�
 | `dot_config/mise/mise.lock` | `dot_config/mise/config.toml` | `task mise:lock` |
 | `dot_local/bin/executable_mise` | `.mise-bootstrap-version` | `task mise:bootstrap` |
 | `.github/workflows/actions.lock` | `.github/workflows/*.yaml` の `uses:` | `gh-actions-lock`（Renovate の PR では Renovate が実行する） |
+| `dot_claude/skills/yomiyasu/` | `go/cmd/yomiyasu-vendor/main.go` が固定した上流のタグと commit | `go run ./go/cmd/yomiyasu-vendor`（Renovate の PR では `vendor-yomiyasu.yaml` が実行する） |
 
 ### chezmoi apply 時の自動管理ファイル
 
