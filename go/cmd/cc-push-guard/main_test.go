@@ -143,6 +143,7 @@ func TestHookOutput(t *testing.T) {
 		{"chained confirmed", "git add x && git commit -m y && git push origin topic && git rev-parse HEAD", gitstate.ErrMergedBranch, true, merged},
 		{"pipeline and redirect confirmed", "git push origin feature/example 2>&1 | tail -2", gitstate.ErrMergedBranch, true, merged},
 		{"dynamic", `git push "$REMOTE"`, nil, false, denyUnverifiable},
+		{"dynamic subcommand", `git --no-pager "$@"`, nil, false, denyUnverifiable},
 		{"unclosed quote", `git push 'origin`, nil, false, ""},
 		{"commit message mentioning push", "git commit -m \"$(cat <<'EOF'\nfix: x\n\ngit push origin topic\nEOF\n)\"", nil, false, ""},
 	} {
