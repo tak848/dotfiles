@@ -1,0 +1,5 @@
+# im-select 設定（macOS のみ）。macism は dot_config/mise/conf.d/macos.toml の brew で入れる
+im_select:
+  darwin:
+    default_im: "com.apple.keylayout.ABC"
+    command: "macism"

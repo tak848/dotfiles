@@ -1,18 +1,16 @@
-# Homebrew shellenv (ログイン時1回のみ、macOS のみ)
-# brew の起動（ログインのたびに 40 ms 近く）を避けるため、chezmoi apply 時の `brew shellenv zsh` の出力を
-# 埋め込む。出力は Homebrew の prefix だけで決まる。ただし brew は PATH が <prefix>/bin:<prefix>/sbin で
-# 始まっていると何も出さない（Homebrew の Library/Homebrew/cmd/shellenv.sh）ので、PATH を固定して呼ぶ。
-# brew がまだ無いときは従来どおり eval する
-{{- if eq .chezmoi.os "darwin" }}
-{{-   $brew := "/usr/local/bin/brew" }}
-{{-   if eq .chezmoi.arch "arm64" }}
-{{-     $brew = "/opt/homebrew/bin/brew" }}
-{{-   end }}
-{{-   if stat $brew }}
-{{ output "/usr/bin/env" "PATH=/usr/bin:/bin" $brew "shellenv" "zsh" | trim }}
-{{-   else }}
-[[ -x "{{ $brew }}" ]] && eval "$({{ $brew }} shellenv)"
-{{-   end }}
+# Homebrew の prefix（/opt/homebrew）の環境変数（ログイン時1回のみ、Apple Silicon の macOS のみ）
+# formula / cask は mise bootstrap が /opt/homebrew に入れ、Homebrew 本体（brew コマンド）は入れないので、
+# `brew shellenv zsh` の出力（Homebrew の Library/Homebrew/cmd/shellenv.sh）を固定で書く。
+# HOMEBREW_REPOSITORY は brew 本体の置き場で、brew が無ければ要らないので外した。
+# mise の brew は Intel の Mac では formula を入れない（cask だけ）ので、Intel では何も足さない
+{{- if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") }}
+export HOMEBREW_PREFIX="/opt/homebrew";
+export HOMEBREW_CELLAR="/opt/homebrew/Cellar";
+fpath[1,0]="/opt/homebrew/share/zsh/site-functions";
+export FPATH;
+export PATH="/opt/homebrew/bin:/opt/homebrew/sbin${PATH+:$PATH}";
+[ -z "${MANPATH-}" ] || { export MANPATH="${MANPATH%"${MANPATH##*[!:]}"}"; export MANPATH=":${MANPATH#"${MANPATH%%[!:]*}"}"; };
+export INFOPATH="/opt/homebrew/share/info:${INFOPATH:-}";
 {{- end }}
 
 # mise shims (非インタラクティブセッション用、IDE連携)

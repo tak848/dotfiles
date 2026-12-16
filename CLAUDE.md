@@ -78,13 +78,11 @@ mise.lock は実行環境（macOS/Linux）によって結果が異なる[既知�
 | `plugins.md` | カスタムマーケットプレイスと Claude Security |
 | `github-actions.md` | 自動更新ワークフロー（Renovate + GitHub Actions）と actions.lock |
 | `zsh.md` | zsh の設定の読み込み順と起動時間 |
+| `macos-bootstrap.md` | macOS のパッケージ（Homebrew の formula / cask）と設定を mise bootstrap で入れる仕組み |
 
 ### ツール管理の構成
 
 ```
-Homebrew
-  └─ 基本パッケージ
-
 ~/.local/bin/mise (bootstrap スクリプト)
   └─ mise (統合ツール管理)
        ├─ ランタイム管理: go, node, pnpm (core backend)
@@ -93,10 +91,12 @@ Homebrew
        ├─ Python 製 CLI: snowflake-cli (pipx backend / 内部で uv。Python は mise の python 3.13、shims からは除外)
        ├─ conda-forge のビルドを使う CLI: rsync, mysql-client (conda backend)
        ├─ npm グローバルパッケージ
-       └─ aqua CLI (github backend。repo ごとの aqua.yaml 用)
+       ├─ aqua CLI (github backend。repo ごとの aqua.yaml 用)
+       └─ mise bootstrap (macOS のみ): Homebrew の formula / cask と macOS の設定 (dot_config/mise/conf.d/macos.toml)
 ```
 
 - **mise** (`dot_config/mise/`, `dot_local/bin/executable_mise`): ランタイム、CLI ツール、npm パッケージの統合管理。bootstrap 方式でインストール
+- **Homebrew**: 本体（brew コマンド）は入れない。`[tools]` で入れられない macOS の formula / cask（GUI アプリ、pkg、Homebrew にしか無いもの）は `dot_config/mise/conf.d/macos.toml` の `[bootstrap.packages]` に `brew:` / `brew-cask:` で書き、mise bootstrap が /opt/homebrew と /Applications に入れる。macOS の設定（`defaults write` 相当）も同じファイルに書く。詳しくは `.claude/rules/macos-bootstrap.md`
 - **aqua**: グローバルのツールには使わない。仕事の repo などにある repo ごとの aqua.yaml のために、aqua CLI を mise で入れ、`AQUA_ROOT_DIR` と aqua の bin を PATH に置いている（zsh は `.zshenv`、bash のログインシェルと run_ スクリプトは `path-setup.tmpl`）。aqua の bin には過去に aqua で入れたツールの aqua-proxy が残り、定義する aqua.yaml が無い場所では落ちるので、どちらも mise の shims を aqua の bin より前に置く。`.zshenv` は入れ子のシェル（`zsh -c` 等）で親の並びを崩さないよう、PATH にまだ無いときだけ足す。グローバルの aqua.yaml は置かず、配布先に残る `~/.config/aquaproj-aqua/` の設定は `.chezmoiremove` で消す
 
 ### 自動生成ファイル一覧
@@ -133,11 +133,11 @@ Homebrew
 
 | スクリプト | トリガー | 処理 |
 |-----------|---------|------|
-| `run_once_before_00-install-essentials.sh.tmpl` | 初回のみ | Homebrew, zinit, cursor-agent インストール |
+| `run_once_before_00-install-essentials.sh.tmpl` | 初回のみ | zinit のインストール（macOS は cursor-agent、Linux は zsh とログインシェルの変更も） |
 | `run_onchange_after_10-mise-install.sh.tmpl` | `config.toml` 変更時 | `mise install --locked`（lock を書き換えない） |
 | `run_onchange_after_12-zsh-completions.sh.tmpl` | pup / task / temporal / gh / mise のバージョン変更時（stdin が端末の apply のみ） | 各ツールの zsh 補完を `~/.local/share/zsh/completions/` に書き出して zcompile |
 | `run_onchange_after_15-azure-cli-python.sh.tmpl` | azure-cli / uv のバージョン変更時 | Azure CLI のランチャー（`libexec/bin/az`）の `PY_VER` が示す Python を uv で入れ、`AZ_PYTHON` が指すリンク `az-python` を張り替える |
-| `run_onchange_after_30-install-packages.sh.tmpl` | `packages.yaml` 変更時 | `brew install`（macOS） |
+| `run_onchange_after_30-mise-bootstrap.sh.tmpl` | `dot_config/mise/conf.d/macos.toml` 変更時（macOS で stdin が端末の apply のみ） | `mise bootstrap --only packages,macos-defaults`（Command Line Tools、Homebrew の formula / cask、macOS の設定） |
 | `run_onchange_after_40-generate-jsonnet.sh.tmpl` | jsonnet ファイル変更時 | jsonnet → JSON 生成（`~/.claude/settings.json`, `~/.gemini/antigravity-cli/{settings,mcp_config}.json`） |
 | `run_onchange_after_45-build-statusline.sh.tmpl` | Go ソース変更時 | `~/.claude/bin/` と `~/.codex/bin/` へ Go バイナリをビルド |
 | `run_onchange_after_50-claude-plugins.sh.tmpl` | プラグイン定義変更時 | `claude plugin marketplace update` + `install` + `update` |
@@ -155,7 +155,7 @@ run_ スクリプトは、必要なツールが見つからないときや処理
 | `executable_` | 実行権限付与 | `executable_mise` → `mise` (+x) |
 | `.tmpl` | テンプレート展開 | OS/アーキテクチャ分岐 |
 | `modify_` | 既存ファイルを差分適用 | `modify_dot_claude.json` → `~/.claude.json` |
-| `run_once_before_*` | 初回のみ実行 | Homebrew インストール |
+| `run_once_before_*` | 初回のみ実行 | zinit インストール |
 | `run_onchange_after_*` | ファイル変更時実行 | mise install |
 
 ## Conventions
@@ -174,7 +174,7 @@ run_ スクリプトは、必要なツールが見つからないときや処理
 - 要求スコープを厳守する。ユーザーが「A の代替として B を作る」等と明示したら、その範囲だけに絞る。隣接レイヤー（前段・後段・類似機能）の改修を勝手に計画へ足さない。関連改善は本線の計画を立てた上で別途質問する
 - 環境を直接変更しない。変更は必ずこの repo のソース（`dot_` プレフィックス付きファイル等）を編集し、PR 経由で行う。`~/.local/share/chezmoi` 等の repo 外パスや、`~/.claude/` `~/.codex/` `~/.config/` 等のターゲットファイルを直接書き換えてはならない。環境への適用は `chezmoi update` に委ねる（remote main が single source of truth）
 - chezmoi ソースを編集する。`~/.claude/CLAUDE.md` 等のターゲットではなく `dot_claude/CLAUDE.md` 等のソースを編集する。ターゲットを直接編集しても `chezmoi update` で上書きされ、PR にも含められない
-- ツール導入手段として Homebrew を提案しない（`packages.yaml` への追加・`brew install` を選択肢に挙げない）。mise（aqua / github / go / npm / pipx / conda / http backend）で完結させる。aqua CLI は repo ごとの aqua.yaml 用で、グローバルのツールを aqua で入れない
+- ツール導入手段として Homebrew（`brew install`、Homebrew 本体のインストール）を提案しない。CLI ツールは mise の `[tools]`（aqua / github / go / npm / pipx / conda / http backend）で完結させる。`[tools]` で扱えない macOS のアプリや pkg、Homebrew にしか無い formula だけを `dot_config/mise/conf.d/macos.toml` の `[bootstrap.packages]`（`brew:` / `brew-cask:`）に書く。aqua CLI は repo ごとの aqua.yaml 用で、グローバルのツールを aqua で入れない
 - Python 製 CLI でバイナリ配布が無いものは mise の `pipx` backend で入れる（uv が入っていれば mise は内部で uv を使う）。Renovate の mise manager が PyPI datasource として追える。lockfile revision 2 では依存グラフの install に mise の `python` が使われるので、`install_env` で Python を選ぼうとしない（効かない）。対応する Python の版は、そのツールの依存に wheel があるかで確かめる
 - mise にツールを追加する際、`mise search` / `mise registry` で見つからなくても [aqua-registry](https://github.com/aquaproj/aqua-registry/tree/main/pkgs) に定義があれば `"aqua:<registry path>" = "<version>"` で追加できる（Renovate 自動更新・checksum 検証に乗る）。`http` backend で URL を手書きするのは aqua-registry にも無い最終手段のみ
 - 上流がバイナリを配らず（ソースの tarball だけ）、aqua-registry にも無いツールは、conda-forge にビルドがあれば `"conda:<package>"` で入れる（`conda:rsync` が例）。mise がパッケージと依存を解決し、`mise lock` が依存ごと URL と checksum を書く。Renovate の mise manager も conda datasource で追える。conda-forge に無いプラットフォーム（`mise lock` の `-p` にある windows-x64 など）は `os` で外す。上流がバイナリを配っていても、サーバー込みで大きく http backend での維持（Renovate の regex manager、`fill-lockfile-checksums.sh` での全ダウンロード）が重いもの（`conda:mysql-client`）も conda で入れる

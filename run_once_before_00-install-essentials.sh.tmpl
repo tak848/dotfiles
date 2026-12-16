@@ -13,15 +13,6 @@ echo "=== chezmoi 初回セットアップ ==="
 # 必要かつ使える場合のみ事前認証して keepalive を回す。
 # 使えない場合は sudo 必須の処理を skip し、interactive にならないようにする。
 NEEDS_SUDO=false
-{{- if eq .chezmoi.os "darwin" }}
-{{-   if eq .chezmoi.arch "arm64" }}
-BREW_PATH="/opt/homebrew/bin/brew"
-{{-   else }}
-BREW_PATH="/usr/local/bin/brew"
-{{-   end }}
-# Homebrew インストーラが初手で sudo を要求するため
-[ -x "$BREW_PATH" ] || NEEDS_SUDO=true
-{{- end }}
 {{- if eq .chezmoi.os "linux" }}
 # zsh インストール (apt/dnf/pacman) で sudo が必要
 command -v zsh >/dev/null 2>&1 || NEEDS_SUDO=true
@@ -74,27 +65,10 @@ if command -v zsh >/dev/null 2>&1 && [ "$SHELL" != "$(command -v zsh)" ]; then
 fi
 {{- end }}
 
-# 1. Homebrew インストール（macOS のみ、sudo が使える場合のみ）
-{{- if eq .chezmoi.os "darwin" }}
-if [ ! -x "$BREW_PATH" ]; then
-  if [ "$HAS_SUDO" = true ]; then
-    echo "Installing Homebrew..."
-    # 取得と実行を分けて、curl の失敗を set -e で止める。bash -c "$(curl ...)" だと curl が失敗しても
-    # bash -c "" が 0 を返し、run_once が成功として記録されて二度と再試行されない。
-    brew_installer="$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-    NONINTERACTIVE=1 /bin/bash -c "$brew_installer"
-  else
-    echo "[skip] Homebrew が未インストールですが sudo が使えないためスキップします。"
-  fi
-fi
+# Homebrew は入れない。macOS の formula / cask は run_onchange_after_30-mise-bootstrap.sh.tmpl が
+# mise bootstrap で入れる（Xcode Command Line Tools もそこで入れる）。
 
-# Homebrew を PATH に追加（この時点では zshenv 未展開）
-if [ -x "$BREW_PATH" ]; then
-  eval "$($BREW_PATH shellenv)"
-fi
-{{- end }}
-
-# 2. zinit インストール
+# 1. zinit インストール
 ZINIT_HOME="$XDG_DATA_HOME/zinit/zinit.git"
 if [ ! -d "$ZINIT_HOME/.git" ]; then
   echo "Installing zinit..."
@@ -102,11 +76,12 @@ if [ ! -d "$ZINIT_HOME/.git" ]; then
   git clone https://github.com/zdharma-continuum/zinit.git "$ZINIT_HOME"
 fi
 
-# 3. cursor-agent インストール（macOS のみ）
+# 2. cursor-agent インストール（macOS のみ）
 {{- if eq .chezmoi.os "darwin" }}
 if ! command -v cursor-agent &> /dev/null; then
   echo "Installing cursor-agent..."
-  # Homebrew と同じ理由で取得と実行を分ける（pipefail が無いので curl | bash では curl の失敗を拾えない）。
+  # 取得と実行を分けて、curl の失敗を set -e で止める。pipefail が無いので curl | bash では curl の失敗を拾えず、
+  # 空のスクリプトが 0 を返して run_once が成功として記録され、二度と再試行されない。
   # curl | bash のときと同じく、インストーラに端末の標準入力を渡さない。
   cursor_installer="$(curl -fsS https://cursor.com/install)"
   bash -c "$cursor_installer" </dev/null

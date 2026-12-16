@@ -50,3 +50,14 @@ claude-plugins/**
 {{- if not stdinIsATTY }}
 12-zsh-completions.sh
 {{- end }}
+
+# macOS のパッケージと設定（mise bootstrap）。宣言は macOS にだけ配り、適用する run_onchange_after_30 は
+# macOS で stdin が端末のときだけ実行する。pkg の cask や Homebrew の prefix を作るときに sudo のパスワードを聞くので、
+# install.sh を流す自動のセットアップでは外す。12 と同じく、外した回は実行も記録もされず、次に Mac の端末から
+# apply したときに実行される。
+{{- if ne .chezmoi.os "darwin" }}
+.config/mise/conf.d/macos.toml
+{{- end }}
+{{- if or (ne .chezmoi.os "darwin") (not stdinIsATTY) }}
+30-mise-bootstrap.sh
+{{- end }}

@@ -1,0 +1,26 @@
+#!/bin/bash
+set -euo pipefail
+
+# macOS のパッケージ（Homebrew の formula / cask）と設定を、dot_config/mise/conf.d/macos.toml の宣言どおりに
+# mise bootstrap で揃える。brew コマンドは使わない。
+#
+# 次の行は、macos.toml が変わったときだけこのスクリプトを実行するためのもの。
+# macos.toml: {{ include "dot_config/mise/conf.d/macos.toml" | sha256sum }}
+{{- /*
+macOS 以外と、stdin が端末でない apply（install.sh を流す自動のセットアップ等）では、.chezmoiignore でこのスクリプトごと
+外している。pkg の cask（multipass）と、Homebrew の prefix や Command Line Tools を入れるときに sudo のパスワードを聞くため。
+外した回は実行も記録もされないので、次に Mac の端末から apply したときに実行される。
+このコメントはテンプレートのコメントにして、描画結果（run_onchange の hash）を変えないようにしている。
+*/}}
+
+{{ template "path-setup.tmpl" . }}
+
+# MISE_GLOBAL_CONFIG_FILE があると mise は conf.d/macos.toml を読まず、何もしないで成功として記録される。
+# .zshenv はもう設定しないが、更新前に開いたシェルから chezmoi update を実行すると古い値を受け継ぐので外す。
+unset MISE_GLOBAL_CONFIG_FILE
+
+# packages は Command Line Tools の確認（無ければ入れる）とパッケージ、macos-defaults は macOS の設定。
+# ほかの part（tools / dotfiles など）は chezmoi と run_onchange_after_10 が受け持つので動かさない。
+# --yes は mise の確認を飛ばすだけで、sudo のパスワードは端末で聞かれる。
+# 宣言から消したパッケージは消さない（prune はしない）。
+mise bootstrap --only packages,macos-defaults --yes
