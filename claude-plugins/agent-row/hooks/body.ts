@@ -35,6 +35,7 @@ export type RowInput = Pick<
   | 'contextWindowSize'
   | 'tokenCount'
   | 'parentId'
+  | 'lastRequest'
 > & { columns?: number }
 
 // sanitize は外部由来の文字列から制御文字を落とす。label は model が書いた
@@ -200,11 +201,14 @@ function statusColor(status: AgentStatus): string {
 // （空文字を返すと Claude Code はその行を隠す）。モデルや使用率がまだ
 // 解決していない行でも枠を出し、値が届いた瞬間に行が伸びないようにする。
 export function renderBody(row: RowInput): string {
-  let badge = shortModel(row.model) || placeholder
-  // effort はレベルの文字列か数値のトークン数で来る。数値は桁が大きく行幅に
-  // 見合わないので出さない。
-  if (typeof row.effort === 'string') {
-    const level = sanitize(row.effort)
+  let badge = shortModel(row.model ?? row.lastRequest?.model) || placeholder
+  // effort は、agent の定義や呼び出しで決めたものだけが props に来て、session の
+  // 値を使う subagent では来ない。そのときは直近のリクエストが実際に送った
+  // effort を出す（最初のリクエストまでは無い）。レベルの文字列か数値のトークン数
+  // で来て、数値は桁が大きく行幅に見合わないので出さない。
+  const effort = row.effort ?? row.lastRequest?.effort
+  if (typeof effort === 'string') {
+    const level = sanitize(effort)
     if (level) badge += `·${level}`
   }
   const segs = [seg(colors.surface + badge + colors.reset, 3)]

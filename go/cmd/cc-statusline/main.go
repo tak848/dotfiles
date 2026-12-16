@@ -284,8 +284,12 @@ func kilo(tokens float64) string {
 // model の auto（400K）や /autocompact 500k のような切りのよい値なので、それに
 // 当たる。範囲は使用量が増えるほど狭まる。context window より大きくはしない。
 // used_percentage が小数で来たときは丸められていないので、そのまま割る。
+//
+// 100% 以上では推定しない。auto のまま閾値を超えて続く session があり（docs の
+// model-config "Sessions that run past 400K by default"）、上流が used_percentage を 100 で
+// 止めるなら、逆算した分母はトークン数に付いて動いてしまう。止めるかは未確認。
 func compactWindow(tokens, pct, size float64) (float64, bool) {
-	if tokens <= 0 || pct <= 0 {
+	if tokens <= 0 || pct <= 0 || pct >= 100 {
 		return 0, false
 	}
 	est := tokens * 100 / pct

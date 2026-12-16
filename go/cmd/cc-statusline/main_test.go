@@ -514,6 +514,9 @@ func TestCompactWindow(t *testing.T) {
 		"no_tokens":  {tokens: 0, pct: 23, size: 1_000_000, wantOK: false},
 		"usage_null": {tokens: -1, pct: 23, size: 1_000_000, wantOK: false},
 		"zero_pct":   {tokens: 10_000, pct: 0, size: 1_000_000, wantOK: false},
+		// 閾値を超えて続いた session で 100 に止められていると、逆算した分母が
+		// トークン数に付いて動くので推定しない。
+		"past_threshold": {tokens: 520_000, pct: 100, size: 1_000_000, wantOK: false},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

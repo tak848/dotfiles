@@ -40,6 +40,12 @@ test('values that have not arrived keep their place', () => {
   expect(body).toBe('--      ▏ --% Explore · Reading settings.jsonnet')
 })
 
+test('without its own effort, the effort its last request sent is shown', () => {
+  const row = { ...ROW, effort: undefined, lastRequest: { at: 0, model: 'claude-sonnet-5-5', effort: 'medium' as const } }
+  expect(strip(renderBody(row))).toMatch(/^sonnet·medium /)
+  expect(strip(renderBody({ ...ROW, effort: undefined }))).toMatch(/^sonnet █/)
+})
+
 test('a numeric effort is left out', () => {
   expect(strip(renderBody({ ...ROW, effort: 32_000 }))).toMatch(/^sonnet █/)
 })
