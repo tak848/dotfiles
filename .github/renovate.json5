@@ -146,6 +146,15 @@
       skipArtifactsUpdate: true,
     },
     {
+      // 上の規則は mise manager の依存にしか効かない。mise の config にある、regex manager で拾う依存
+      // （aws/aws-cli 等）の更新でも、Renovate は mise.lock の artifact を作ろうとして
+      // `mise lock aws/aws-cli` を実行し、mise の tool 名ではないので "not configured in this project" で落ちる
+      // （renovate/artifacts が失敗する）。mise の config にある依存は manager を問わず artifact を作らせない。
+      description: "Skip mise lockfile artifact update for every dependency in mise config files",
+      matchFileNames: [".mise.toml", "dot_config/mise/config.toml"],
+      skipArtifactsUpdate: true,
+    },
+    {
       // mise 本体（.mise-bootstrap-version）の更新は lockfiles-and-checksums.yaml の mise lock の版も変える。
       // mise lock の挙動が変わって lock の生成が失敗すると、group:allNonMajor の一括 PR に入っている
       // ほかの更新まで巻き添えで止まる（2026.10.19 で git-credential-manager の lock が失敗し、数日止まった）。

@@ -17,6 +17,13 @@ if command -v mise &> /dev/null; then
     # その入口になる shim は lazy の宣言から作られる。公式ドキュメントは config を手で書き換えたら
     # mise reshim を実行するよう求めているので、lazy の宣言だけが変わったときのために明示的に作り直す。
     # mise install の失敗を reshim の成功で隠すと、chezmoi が成功として記録して再実行しなくなるので && で繋ぐ。
+    # --locked で、lock に書かれた URL と checksum だけで入れ、lock を書き換えない。config.toml の
+    # locked = false のままだと、mise install は lock が今の mise の形式でなければ全ツール・全プラットフォーム分を
+    # 作り直す。mise 2026.12.6 では conda の lock の形式が変わり、Linux の配布先で macOS 向けの conda の依存が
+    # 解けずに落ちた（lockfiles-and-checksums.yaml の CONDA_OVERRIDE_OSX のコメント）。lock は
+    # lockfiles-and-checksums.yaml が作り、CI（ci.yaml の Setup mise）も同じ --locked で入ることを確かめている。
+    # config の locked は対話で使う mise use 等のために false のままにする。lock に無いツールがあると、
+    # ここで失敗して apply が止まる。
     echo "mise install を実行中..."
-    mise install && mise reshim
+    mise install --locked && mise reshim
 fi

@@ -11,7 +11,7 @@ __mise_bootstrap() {
       "~/"*) mise_data_dir=$HOME/${mise_data_dir#\~/} ;;
     esac
     local cache_home="${XDG_CACHE_HOME:-$HOME/.cache}/mise"
-    local mise_version="${MISE_VERSION:-2026.11.3}"
+    local mise_version="${MISE_VERSION:-2026.12.8}"
     mise_version="${mise_version#v}"
     # Only a defaulted path may fall back: an explicit MISE_INSTALL_PATH wins even while its file
     # does not exist yet.
@@ -159,18 +159,49 @@ __mise_bootstrap() {
           echo "https://mise.jdx.dev/v$1"
         }
 
-        # Prints the remote file at $1 to stdout. Returns non-zero on any failure.
-        fetch_text() {
-          url="$1"
+        # Runs "$@" to fetch URL $1, retrying with backoff when $1 is on GitHub.
+        # GitHub's release CDN sometimes answers a download with the nonstandard status
+        # 618 ("jwt:expired"). curl -f and wget fail on it, and a new request gets a
+        # fresh redirect that normally succeeds. Other hosts get one attempt, so a
+        # release missing from mise.jdx.dev falls back to GitHub without delay.
+        retry_fetch() {
+          retry_url="$1"
+          shift
+          case "$retry_url" in
+          https://github.com/*) retry_attempts=4 ;;
+          *) retry_attempts=1 ;;
+          esac
+          retry_attempt=1
+          retry_delay=1
+          until "$@"; do
+            if [ "$retry_attempt" -ge "$retry_attempts" ]; then
+              return 1
+            fi
+            info "mise: could not download $retry_url, retrying in ${retry_delay}s"
+            sleep "$retry_delay"
+            retry_attempt=$((retry_attempt + 1))
+            retry_delay=$((retry_delay * 2))
+          done
+        }
+
+        # Prints the remote file at $1 to stdout. Prints nothing and returns non-zero
+        # on failure, so a retry's output never follows a failed attempt's partial one.
+        fetch_text_once() {
           if command -v curl >/dev/null 2>&1; then
-            debug ">" curl --compressed -fsSL "$url"
-            curl --compressed -fsSL "$url"
+            debug ">" curl --compressed -fsSL "$1"
+            text="$(curl --compressed -fsSL "$1")" || return 1
           elif command -v wget >/dev/null 2>&1; then
-            debug ">" wget -qO - "$url"
-            wget -qO - "$url"
+            debug ">" wget -qO - "$1"
+            text="$(wget -qO - "$1")" || return 1
           else
             error "mise standalone install specific version requires curl or wget but neither is installed. Aborting."
           fi
+          printf '%s\n' "$text"
+        }
+
+        # Prints the remote file at $1 to stdout. Returns non-zero on any failure.
+        fetch_text() {
+          retry_fetch "$1" fetch_text_once "$1"
         }
 
         # Reads SHASUMS256.txt lines on stdin and prints the first well-formed SHA-256
@@ -198,28 +229,28 @@ __mise_bootstrap() {
           os=$2
           arch=$3
           ext=$4
-          current_version="v2026.11.3"
+          current_version="v2026.12.8"
           current_version="${current_version#v}"
 
           # For current version use static checksum otherwise
           # use checksum from releases
           if [ "$version" = "$current_version" ]; then
-            checksum_linux_x86_64="837acae6defb8c9ad74823f6e38856633bacb04c65c1ac67d952749847543bd9  ./mise-v2026.11.3-linux-x64.tar.gz"
-            checksum_linux_x86_64_musl="af4122789a7ede3e2c308c9aaa03e55d0d88956ba6bece2cd46b002630e38f9c  ./mise-v2026.11.3-linux-x64-musl.tar.gz"
-            checksum_linux_arm64="13547a80d1dc2d5f81bb183023732f4981486e894d060e30993cc4364b4af51d  ./mise-v2026.11.3-linux-arm64.tar.gz"
-            checksum_linux_arm64_musl="975fcaac68ddf1a667ceceab30168989d3645f6894b39b40a7b0e6de94096101  ./mise-v2026.11.3-linux-arm64-musl.tar.gz"
-            checksum_linux_armv7="d6f40bf7d39db8a65431610567771b840cd62f7eab291879ac2b711019a5f2b8  ./mise-v2026.11.3-linux-armv7.tar.gz"
-            checksum_linux_armv7_musl="9f13230e608338262a75fe9e1956733f157ebeb5ce7b14fef77c966547c70c78  ./mise-v2026.11.3-linux-armv7-musl.tar.gz"
-            checksum_macos_x86_64="88389a4a624a7279ec8d2d06e5c0fbd874ce4f5de791767883b32f62f4e1d62c  ./mise-v2026.11.3-macos-x64.tar.gz"
-            checksum_macos_arm64="de9a54330fee4edede51a3cf6196bbf522f01c5e3fd981e0bebea33f561a0431  ./mise-v2026.11.3-macos-arm64.tar.gz"
-            checksum_linux_x86_64_zstd="aecb9bdaec0de3cc4da51aea5f7cdb628582e627cccb71f50779cac78d7166a0  ./mise-v2026.11.3-linux-x64.tar.zst"
-            checksum_linux_x86_64_musl_zstd="75e3da89bb1a8b20b85e1976cc6fd7291ff7d031db7b3daee20c00645c8a8a30  ./mise-v2026.11.3-linux-x64-musl.tar.zst"
-            checksum_linux_arm64_zstd="492a59860b09abddb9ace0fb9442c609cb27e6e8c0b8ac24344fde48a9e8dbb3  ./mise-v2026.11.3-linux-arm64.tar.zst"
-            checksum_linux_arm64_musl_zstd="2686a6831e2673722b294c9d69d0fcd6105fccdb42500c2db152908156648627  ./mise-v2026.11.3-linux-arm64-musl.tar.zst"
-            checksum_linux_armv7_zstd="f3fb83449e60204248e96828b65fdab8f02d682e636f3dec17a2bcac49f6caf9  ./mise-v2026.11.3-linux-armv7.tar.zst"
-            checksum_linux_armv7_musl_zstd="dd96a750b64f216fafd96edfe7412de09f366e20dc79ce668366e6731b2593eb  ./mise-v2026.11.3-linux-armv7-musl.tar.zst"
-            checksum_macos_x86_64_zstd="010aadae8d80f3473103c904252b1e58bcb4d119c9435c6f12075d65f7999ab1  ./mise-v2026.11.3-macos-x64.tar.zst"
-            checksum_macos_arm64_zstd="cdbd89668ba19a8ddbd531c2d9678e920a112351c3a90ba4eca27220825e2b0d  ./mise-v2026.11.3-macos-arm64.tar.zst"
+            checksum_linux_x86_64="b0f0dc658641dce5fad063ede414ce040a5c2be4d4355c6f0635df882464abbe  ./mise-v2026.12.8-linux-x64.tar.gz"
+            checksum_linux_x86_64_musl="a1dd94dac6bb6cb9b4bd040b15b9654bd1c8ebc7340e65515684003e39b92c2d  ./mise-v2026.12.8-linux-x64-musl.tar.gz"
+            checksum_linux_arm64="15068f25d579d688ed2a80e5a7488074c3119b62ac626d76de634938791b10a8  ./mise-v2026.12.8-linux-arm64.tar.gz"
+            checksum_linux_arm64_musl="15736c151bbf552ee88a425d04281dfaa68be686d0e2659409a90994ee7afd23  ./mise-v2026.12.8-linux-arm64-musl.tar.gz"
+            checksum_linux_armv7="ca272c19e5221774b757debf88d24a837fe09d976f1aac5f851bae97d8761d22  ./mise-v2026.12.8-linux-armv7.tar.gz"
+            checksum_linux_armv7_musl="e35f1dedf686853e8f7d90a3b782263edb8eb7ab587673b942512c8f7727f487  ./mise-v2026.12.8-linux-armv7-musl.tar.gz"
+            checksum_macos_x86_64="c5dc231c9c4a28ba5784b7492e158fec193db125ea3e3bec595efb42ceae8d1e  ./mise-v2026.12.8-macos-x64.tar.gz"
+            checksum_macos_arm64="4f6c7f7afdbf5286cf3a7c53b36be38012b9f84094611a24b40fc24e83ab617b  ./mise-v2026.12.8-macos-arm64.tar.gz"
+            checksum_linux_x86_64_zstd="015355843474b07d811c85f3ba363a14153047b5b0f45f02f9db621d15d77302  ./mise-v2026.12.8-linux-x64.tar.zst"
+            checksum_linux_x86_64_musl_zstd="89fae5c1a86db3cfd90fac986ef4a1e61ea2c50589da26b6722dd0b94d867586  ./mise-v2026.12.8-linux-x64-musl.tar.zst"
+            checksum_linux_arm64_zstd="66a83d6eac7b70d06c3e85b70b3076a1b40b047841fadb96cf651f09132fc7b7  ./mise-v2026.12.8-linux-arm64.tar.zst"
+            checksum_linux_arm64_musl_zstd="467ab5d823069ab85b6f979cf8dfe4e3ac750ffe5638cbcd09bbbcd54d08362d  ./mise-v2026.12.8-linux-arm64-musl.tar.zst"
+            checksum_linux_armv7_zstd="2faea1e8c7482aa0752acf881e47a8cd048d14f3517abbbb8f1987fcaec77a53  ./mise-v2026.12.8-linux-armv7.tar.zst"
+            checksum_linux_armv7_musl_zstd="9fef53de8b8316c28bb7890cda355abac7d448eb383ff56bf169cced9b31e3ad  ./mise-v2026.12.8-linux-armv7-musl.tar.zst"
+            checksum_macos_x86_64_zstd="16b63920b93151e4e8efbdd849f372e597c2a14b6c040f48cd3200c9fd0ed5f8  ./mise-v2026.12.8-macos-x64.tar.zst"
+            checksum_macos_arm64_zstd="cd85d8d6afb23c5dcb66ae947f06aabd9a4db6a3b59f426368a29a6a8d7a4a39  ./mise-v2026.12.8-macos-arm64.tar.zst"
 
             # TODO: refactor this, it's a bit messy
             if [ "$ext" = "tar.zst" ]; then
@@ -294,22 +325,16 @@ __mise_bootstrap() {
 
         #endregion
 
-        # Downloads $1 into directory $2 and prints the path of the downloaded file.
-        # Returns non-zero if the download fails.
-        download_file() {
-          url="$1"
-          download_dir="$2"
-          filename="$(basename "$url")"
-          file="$download_dir/$filename"
-
+        # Downloads URL $1 to file $2. Returns non-zero if the download fails.
+        download_file_once() {
           if command -v curl >/dev/null 2>&1; then
-            debug ">" curl -#fLo "$file" "$url"
-            curl -#fLo "$file" "$url" >&2 || return 1
+            debug ">" curl -#fLo "$2" "$1"
+            curl -#fLo "$2" "$1" >&2 || return 1
           else
             if command -v wget >/dev/null 2>&1; then
-              debug ">" wget -qO "$file" "$url"
+              debug ">" wget -qO "$2" "$1"
               stderr=$(mktemp)
-              if ! wget -O "$file" "$url" >"$stderr" 2>&1; then
+              if ! wget -O "$2" "$1" >"$stderr" 2>&1; then
                 warn "wget failed: $(cat "$stderr")"
                 rm -f "$stderr"
                 return 1
@@ -319,7 +344,17 @@ __mise_bootstrap() {
               error "mise standalone install requires curl or wget but neither is installed. Aborting."
             fi
           fi
+        }
 
+        # Downloads $1 into directory $2 and prints the path of the downloaded file.
+        # Returns non-zero if the download fails.
+        download_file() {
+          url="$1"
+          download_dir="$2"
+          filename="$(basename "$url")"
+          file="$download_dir/$filename"
+
+          retry_fetch "$url" download_file_once "$url" "$file" || return 1
           echo "$file"
         }
 
@@ -380,7 +415,7 @@ __mise_bootstrap() {
         install_mise() {
           version="$(resolve_release)"
           version="${version#v}"
-          current_version="v2026.11.3"
+          current_version="v2026.12.8"
           current_version="${current_version#v}"
           os="${MISE_INSTALL_OS:-$(get_os)}"
           arch="${MISE_INSTALL_ARCH:-$(get_arch)}"

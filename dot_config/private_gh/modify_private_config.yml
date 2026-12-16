@@ -1,0 +1,14 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* ~/.config/gh/config.yml の expiring_credentials だけを管理する。 */ -}}
+{{- /* gh は gh config set や移行でこのファイルを自分で書き換えるので、全体は生成しない。 */ -}}
+{{- /* YAML として読み直すとコメントと並びが消えるので、トップレベルの行だけを書き換え、無ければ末尾に足す。 */ -}}
+{{- /* enabled にすると、gh auth login / refresh が --expiring なしでも期限付きのトークンを求める。 */ -}}
+{{- $line := "expiring_credentials: enabled" -}}
+{{- $in := .chezmoi.stdin -}}
+{{- if regexMatch "(?m)^expiring_credentials:" $in -}}
+{{-   regexReplaceAll "(?m)^expiring_credentials:.*$" $in $line -}}
+{{- else -}}
+{{-   $in -}}
+{{-   if and (ne $in "") (not (hasSuffix "\n" $in)) }}{{ "\n" }}{{ end -}}
+{{-   $line }}{{ "\n" -}}
+{{- end -}}

@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup mise
-        uses: jdx/mise-action@v5.2.7
+        uses: jdx/mise-action@v5.6.1
         with:
           cache: true
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -73,14 +73,14 @@ jobs:
       # 行えば起動する。PR の作成・ラベル付けは従来どおり GITHUB_TOKEN（App の権限は commit 用の範囲しか
       # 確かめていないため）
       - name: Generate GitHub App Token
-        uses: actions/create-github-app-token@v3.3.0
+        uses: actions/create-github-app-token@v3.4.0
         id: app-token
         with:
           app-id: ${{ vars.APP_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
 
       - name: Create PR
-        uses: peter-evans/create-pull-request@v8.1.1
+        uses: peter-evans/create-pull-request@v8.1.4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           branch-token: ${{ steps.app-token.outputs.token }}
@@ -106,7 +106,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup mise
-        uses: jdx/mise-action@v5.2.7
+        uses: jdx/mise-action@v5.6.1
         with:
           cache: true
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -130,7 +130,7 @@ jobs:
           cp ~/.config/nvim/lazy-lock.json dot_config/nvim/
 
       - name: Generate GitHub App Token
-        uses: actions/create-github-app-token@v3.3.0
+        uses: actions/create-github-app-token@v3.4.0
         id: app-token
         with:
           app-id: ${{ vars.APP_ID }}

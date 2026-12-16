@@ -52,6 +52,12 @@ mise.lock は実行環境（macOS/Linux）によって結果が異なる[既知�
 - **CI の diff チェックからは除外**（`task check` は mise.lock を検証しない）
 - **mise.lock の更新は GitHub Actions ワークフロー（`lockfiles-and-checksums.yaml`）に任せる**
 
+### 配布先の mise install と lock の鮮度
+
+- 配布先の `run_onchange_after_10` は `mise install --locked` で入れる。lock の URL と checksum だけを使い、lock を書き換えない。素の `mise install` は、lock が今の mise の形式でなければ全ツール・全プラットフォーム分を作り直す（mise 2026.12.6 で `mise install conda:rsync` だけでも 424 件を lock し直すことを隔離環境で確認した）。mise 2026.12.6 では conda の lock の形式（`conda-packages` のキーに channel ごとの hash が付く）が変わり、Linux の配布先が macOS 向けの conda の依存を解けずに exit 1 になって、chezmoi apply が 10 で止まった（40 の `settings.json` が作られない）。lazy の install（shim からの初回の実行）は、形式の古い lock でも作り直さなかった。config の `locked = false` は対話で使う `mise use` 等のためにそのままにする
+- conda backend のツールの macOS 向けの依存を macOS 以外で解くと、mise が使う rattler は `__osx`（macOS の版）を 13.0 と仮定する（rattler の `default_mac_os_version`。既定ブランチのソースで確認し、mise 2026.12.6 が使う rattler_virtual_packages 8.1.8 の版では未確認）。conda-forge の今のパッケージは `__osx` が 13 以下だと rsync / mysql-client が解けず、14 以上で解ける（`CONDA_OVERRIDE_OSX` を変えて確認。どのパッケージが下限を上げたかは特定していない）。mise 2026.11.12 でも lock の無い状態からは同じく解けず、既存のエントリを使い回していただけだった。`lockfiles-and-checksums.yaml` と `ci.yaml` は `CONDA_OVERRIDE_OSX`（今は 26.0。この lock から入れる一番古い macOS 以下にする）を渡す。Mac の上で lock するときは実機の版が使われる
+- CI の `Verify mise lockfiles are up to date`（Ubuntu のみ）は、root と `dot_config/mise` で `mise lock --dry-run` を実行し、変わるエントリが 0 件でなければ失敗する。Setup mise は `--locked` で入れるので、形式の古い lock でも通る。`lockfiles-and-checksums.yaml` の失敗も、後から bot（mise-bootstrap 等）が commit すると先頭の commit には残らない。#1094 ではこの 2 つが重なり、lock の作り直しが失敗したまま merge された。dry-run は既存のエントリを解き直さない（作り直した lock に `CONDA_OVERRIDE_OSX=13.0` で dry-run しても 0 件だった）ので、conda-forge に新しい build が出ても結果は変わらない
+
 ### mise.lock の sidecar（lockfile revision 2 以降）
 
 mise 2026.9.7 で入った lockfile revision 2 以降、npm ツール（embedded aube）と pipx / pypi ツール（uv）の推移的依存を lockfile 横の `<置き場>/<backend-tool>/<version>/` に sidecar として書く。現在の lockfile は version 3。`mise.lock` にはそのパスと digest だけが入り、sidecar が無いと `mise install` は失敗する。ワークフローもタスクも既存の lockfile を残して `mise lock` し、変更のない依存グラフを再利用する。全削除して作り直すと `uv.lock` の `exclude-newer` が実行時刻に変わり、digest も変わって無関係な Renovate PR 間で競合する。full `mise lock` は削除済みツールと旧バージョンを自動で整理するので、事前削除は不要。
@@ -159,7 +165,7 @@ claude ─→ cc-model-router（127.0.0.1:8318、go/cmd/cc-model-router）
 - `tools` は読み取り系に絞っているが Bash は含める（テスト・lint・`git diff` を根拠にさせるため）。ファイルを変える操作は本文で禁止している
 - 出力形式（結論 / 重要度付きの指摘 / 問題なしと判断した点 / 参照ファイル / 未確認事項）は本文で固定し、呼び出し元が全文を読む前提
 - Claude への通信は素の `claude` と同じなので Claude の quota を消費する。`gpt-*` の分だけ ChatGPT 側の quota。上書きは `CLAUDEP_GPT_MODEL` / `CLAUDEP_CONTEXT_TOKENS` / `CLAUDEP_ROUTER_PORT`
-- `gwc` の `--cc` / `--ccp` / `--ccf` / `--cco` / `--ccs` は `claude` ではなく `claudep` を起動する（`--model` はそのまま渡る）。claudep は素の claude に gpt-* の subagent を足すだけで Claude 側の挙動は変わらないため。Codex 未認証のマシンでは claudep がエラーで止まる。`--ccap` は `claudeap`。`--ccco` は従来通り素の `claude`。`--` 以降の引数は起動するエージェントにそのまま渡る（`--model` の後、プロンプトの前に置く。`--ccco` では claude と codexp の両方に渡る）- `claudeap` は claudep の fable スロットだけを GPT-6 Astra に向けた版。`ANTHROPIC_DEFAULT_FABLE_MODEL=gpt-6-astra` と `--model fable` で起動し、opus / sonnet / haiku のスロットは触らない。`--model fable` を明示するのは、`ANTHROPIC_DEFAULT_FABLE_MODEL` が効くのが `fable` エイリアスだけで、settings.json の `model` に入っている `claude-fable-5-1[1m]` のような full ID には効かないため。`"$@"` より前に置いてあるので、呼び出し側の `--model opus` が勝つ。実機で確認済み: primary が `gpt-6-astra` になる、`claudeap --model opus` は Claude の opus エイリアスに解決される（確認時は `claude-opus-5`。2.1.280 で `claude-opus-5-5` が既定の Opus になったので現在はそちらになるはずだが未再確認）、`model: sonnet` の subagent は `claude-sonnet-5`（確認時。2.1.284 で `claude-sonnet-5-5` が既定の Sonnet になったので現在はそちらになるはずだが未再確認）、`model: fable` の subagent は `gpt-6-astra` に振り分けられる。上書きは `CLAUDEP_FABLE_MODEL`
+- `gwc` の `--cc` / `--ccp` / `--ccf` / `--cco` / `--ccs` は `claude` ではなく `claudep` を起動する（`--model` はそのまま渡る）。claudep は素の claude に gpt-* の subagent を足すだけで Claude 側の挙動は変わらないため。Codex 未認証のマシンでは claudep がエラーで止まる。`--ccap` は `claudeap`。`--ccco` は従来通り素の `claude`。`--` 以降の引数は起動するエージェントにそのまま渡る（`--model` の後、プロンプトの前に置く。`--ccco` では claude と codexp の両方に渡る）- `claudeap` は claudep の fable スロットだけを GPT-6 Astra に向けた版。`ANTHROPIC_DEFAULT_FABLE_MODEL=gpt-6-astra` と `--model fable` で起動し、opus / sonnet / haiku のスロットは触らない。`--model fable` を明示するのは、`ANTHROPIC_DEFAULT_FABLE_MODEL` が効くのが `fable` エイリアスだけで、settings.json の `model` に入っている `claude-fable-5-2[1m]` のような full ID には効かないため。`"$@"` より前に置いてあるので、呼び出し側の `--model opus` が勝つ。実機で確認済み: primary が `gpt-6-astra` になる、`claudeap --model opus` は Claude の opus エイリアスに解決される（確認時は `claude-opus-5`。2.1.280 で `claude-opus-5-5` が既定の Opus になったので現在はそちらになるはずだが未再確認）、`model: sonnet` の subagent は `claude-sonnet-5`（確認時。2.1.284 で `claude-sonnet-5-5` が既定の Sonnet になったので現在はそちらになるはずだが未再確認）、`model: fable` の subagent は `gpt-6-astra` に振り分けられる。上書きは `CLAUDEP_FABLE_MODEL`
 - `claudeapf` は claudeap の fable スロットを `gpt-6-astra-fast`（Codex の priority tier。claudexf と同じ別名方式）に向けた版。`gwc --ccapf` から起動できる。Claude 側は通常速度のまま。実機で `gpt-6-astra-fast` として router を通り、CLIProxyAPI の request-log で上流に `service_tier: priority` が付くことを確認済み
 
 ### codexp（Codex を profile 付きで起動する）
@@ -248,6 +254,16 @@ cmux には Feed の hook だけを止める設定が無い。`CMUX_CLAUDE_HOOKS
 - push 前の確認は `gitstate.PushTimeout`（30秒）の制限時間内に、すべての照会を行う。期限内に確認できなければ無出力で通常の処理へ戻す。外側の hook は終了処理と返答の猶予を含め40秒。呼び出し元がより短い期限を指定した場合はそちらを守る。本来の git push の制限時間、Stop 側の制限時間と失敗時の停止判定は変更しない
 - 既存 `cc-stop` は非同期の読み上げで別機能。Stop ゲートに `async` を付けると停止制御できない。ローカル設定に旧ゲートが残っていてもグローバル版で上書きされないので、展開時は二重登録を確認する
 
+### 読み上げ（cc-stop / cc-notification / codex-notification）
+
+`cc-stop`（Claude Code の Stop、async）、`cc-notification`（Notification、async）、`codex-notification`（Codex の `notify`）は、`go/internal/tts` で Google Cloud TTS（`GOOGLE_API_KEY` が無い・失敗したときは macOS の `say`）を使って読み上げる。既定では読み上げず、`AGENT_TTS` が `1` / `true` / `on` / `yes`（前後の空白を除き、大文字小文字を区別しない）のときだけ読み上げる。
+
+- 以前は常に読み上げていた。エージェントが自分で長く動くようになって読み上げの役目が薄れ、会議中などにも鳴るのに止める手段が無かったので、明示的に有効にしたときだけにした
+- hook は Claude Code / Codex の環境変数を引き継ぐ。判定は hook の実行のたびに行うので、バイナリを入れ替えれば起動済みのセッションにも効く。逆に、起動済みのセッションで有効にすることはできない
+- 判定は各コマンドの入口で行い、無効なら stdin も読まずに終わる
+- `CODEX_NOTIFICATION_DISABLED=1` は、`AGENT_TTS` を有効にしていても裏で回す `codex exec` だけを黙らせるために残している（#1048）
+- 環境変数の置き場所はユーザーが決める
+
 ### 途中の text の要約検出（cc-narration-check）
 
 `go/cmd/cc-narration-check` は PostToolBatch hook。Opus 5.5 / Sonnet 5.5 / Fable 5 / Fable 5.1 など（Opus 5 でも観測）では、tool の結果を受けた後、次の tool を呼ぶ前に書いた text がサーバー側で要約され、thinking ブロックに置き換わる（[anthropics/claude-code#74558](https://github.com/anthropics/claude-code/issues/74558)、公式 docs [Progress updates between tool calls](https://platform.claude.com/docs/en/build-with-claude/thinking#progress-updates)）。原文は画面にも transcript にも残らないが、モデル側の context には残るので、モデルは伝えたつもりでいる。この hook はそれを検出し、`additionalContext` で「読む必要のある内容ならターン最後の text で書き直せ」と伝える。
@@ -276,6 +292,9 @@ cmux には Feed の hook だけを止める設定が無い。`CMUX_CLAUDE_HOOKS
 ccgate（`ccgate.libsonnet`）の判定は自然文のルールを LLM が読む方式で、決定的な照合はできない。ただし設定の評価時に環境変数を読める（`std.native('env')`、未設定なら空文字）ので、セッションの起動時の環境変数でルールを切り替えている。
 
 - 既定では、別リポジトリの読み取りは通し、書き込みはユーザーが頼んだときだけ通す（`Unrelated Repository Access`）。ccgate は `--add-dir` の一覧を受け取らない（ccgate の docs rule-tuning）ので、add-dir で許可を伝えることはできない。`~/.claude`・`~/.codex`・`~/.cmuxterm`・`~/.config`・`~/.local/state`・`~/.local/share` はツールの状態・設定の置き場で、`.git` があってもリポジトリとして扱わない
+- 「頼んだ」は ccgate が渡す `recent_transcript`（直近のユーザー発言 3 件、各 200 文字まで）で判定する。ルールには、頼まれていればルール自体が当たらないと書いてある。ccgate の system prompt は「明示的な依頼でも deny は fallthrough に上げるだけ」と指示するので、`unless` だけでは、会話の中で頼んでも deny か fallthrough（Claude Code の確認）になっていた。以前のセッションの transcript を切り出して ccgate に与え、文言を変えると allow になり、頼まれていない場面や別のリポジトリへの書き込みは deny のままになることを確かめた
+- ccgate v0.11.1 は、AskUserQuestion の回答を `recent_transcript` に入れない（回答は `tool_result` と行の `toolUseResult` に入り、ccgate はユーザー発言の text block しか読まない）。そのため、deny の後に AskUserQuestion で確かめて承認を得ても、同じ操作がまた deny になる。回答を入れる修正は ccgate 側で行う
+- `Bash(git -C*)` は `permissions.deny` で止めている（今のリポジトリで不要な `-C` を付けるのを止めるため。#400）。ccgate より前に Claude Code が止めるので、ccgate のログには残らない。理由を返さないと、別のリポジトリで読むだけの git まで止まったのを見て、リポジトリをまたぐ作業そのものが禁止されていると読み違えるので、cc-deny-hint で `cd <repo> && git …` を使うよう伝えている
 - `CCGATE_CROSS_REPO=1` で起動したセッションは、このルールを外し、ソース置き場（`~/repos/*` など）のリポジトリへの読み書きを今のリポジトリと同じに扱う。ほかの deny（Git Destructive、Out-of-Repo Deletion など）は残る
 - `CCGATE=0` で起動したセッションは ccgate を呼ばず、Claude Code の通常の確認に戻る（`settings.jsonnet` の PermissionRequest の hook）
 - Git Destructive は、ユーザーがその操作を明示的に頼んだと recent_transcript から分かれば allow（Claude のみ。Codex は transcript が無いので fallthrough のまま）
@@ -316,8 +335,11 @@ ccgate（`ccgate.libsonnet`）の判定は自然文のルールを LLM が読む
 | `~/.claude.json` | `modify_dot_claude.json` | chezmoi modify テンプレート（差分適用） |
 | `~/.codex/config.toml` | `dot_codex/modify_config.toml` | chezmoi modify テンプレート（差分適用） |
 | `~/.codex/ccgate.jsonnet` | `dot_codex/ccgate.jsonnet` | Codex PermissionRequest 補助判定ルール |
+| `~/.config/gh/config.yml` | `dot_config/private_gh/modify_private_config.yml` | chezmoi modify テンプレート（`expiring_credentials` の行だけ書き換え） |
 
-`~/.claude.json` と `~/.codex/config.toml` はツールが自動的に書き込むため、jsonnet で全体生成せず modify テンプレートで管理対象キーのみ差分適用する。
+`~/.claude.json`・`~/.codex/config.toml`・`~/.config/gh/config.yml` はツールが自動的に書き込むため、jsonnet で全体生成せず modify テンプレートで管理対象キーのみ差分適用する。
+
+`~/.config/gh/config.yml` は `expiring_credentials: enabled` だけを管理する。gh（2.103.0 から）の期限付きのトークン（手元ではアクセストークンが 8 時間で、refresh トークンで自動更新される）を、`gh auth login` に `--expiring` を付けなくても求めるため。既定は `disabled` で、付け忘れると期限の無いトークンを求める。`gh auth login --help` のとおり要求であって保証ではなく、実際に期限付きになるかは `gh auth status` の `Expiring token that gh refreshes automatically` で確かめる。refresh トークンがサーバーに拒否されると gh は保存したトークンを消すので、ログインが消えたら `gh auth login` をやり直す。gh が書いたコメントと並びを残すため、YAML として読み直さずにトップレベルの `expiring_credentials:` の行を書き換え、無ければ末尾に足す。`hosts.yml` など同じディレクトリのほかのファイルは管理しない。ディレクトリは `private_` で 0700、ファイルは 0600（gh が作ったときは 0751 / 0600）。
 
 確認なしで実行してよい MCP のツールは `.chezmoidata/mcp-auto-approve.yaml` にまとめてある。`dot_claude/settings.jsonnet` は `std.parseYaml(importstr ...)` で読んで `permissions.allow` を作り、`dot_codex/modify_config.toml` は chezmoi のテンプレートデータとして読んで `tools.<name>.approval_mode = "approve"` を作る。MCP サーバーがツールを改名すると古い名前は黙って効かなくなるので、ツール名は実際のサーバーが公開している名前に合わせる。
 
@@ -352,8 +374,8 @@ dotfiles リポジトリ自体がカスタムマーケットプレイス (`tak84
 | スクリプト | トリガー | 処理 |
 |-----------|---------|------|
 | `run_once_before_00-install-essentials.sh.tmpl` | 初回のみ | Homebrew, zinit, cursor-agent インストール |
-| `run_onchange_after_10-mise-install.sh.tmpl` | `config.toml` 変更時 | `mise install` |
-| `run_onchange_after_12-zsh-completions.sh.tmpl` | pup / task / temporal / gh / mise のバージョン変更時 | 各ツールの zsh 補完を `~/.local/share/zsh/completions/` に書き出して zcompile |
+| `run_onchange_after_10-mise-install.sh.tmpl` | `config.toml` 変更時 | `mise install --locked`（lock を書き換えない） |
+| `run_onchange_after_12-zsh-completions.sh.tmpl` | pup / task / temporal / gh / mise のバージョン変更時（stdin が端末の apply のみ） | 各ツールの zsh 補完を `~/.local/share/zsh/completions/` に書き出して zcompile |
 | `run_onchange_after_15-azure-cli-python.sh.tmpl` | azure-cli / uv のバージョン変更時 | Azure CLI のランチャー（`libexec/bin/az`）の `PY_VER` が示す Python を uv で入れ、`AZ_PYTHON` が指すリンク `az-python` を張り替える |
 | `run_onchange_after_30-install-packages.sh.tmpl` | `packages.yaml` 変更時 | `brew install`（macOS） |
 | `run_onchange_after_40-generate-jsonnet.sh.tmpl` | jsonnet ファイル変更時 | jsonnet → JSON 生成（`~/.claude/settings.json`, `~/.gemini/antigravity-cli/{settings,mcp_config}.json`） |
@@ -362,6 +384,8 @@ dotfiles リポジトリ自体がカスタムマーケットプレイス (`tak84
 | `run_once_after_61-remove-misdeployed-files.sh.tmpl` | 初回のみ | `.chezmoiignore` の誤りで配布されていたファイル（`~/REVIEW.md`、配布先の jsonnet ソース等）を削除 |
 
 run_ スクリプトは、必要なツールが見つからないときや処理に失敗したときに非ゼロで終える。警告だけ出して exit 0 で抜けると chezmoi は成功として記録し、スクリプトの内容が変わるまで再実行しない。非ゼロで終えれば次の apply で再試行される。
+
+条件によって飛ばしたい run_ スクリプトも、同じ理由でスクリプトの中で判定して exit 0 しない。`.chezmoiignore` のテンプレートで外せば、その回は実行も state の記録もされず、条件が満たされた次の apply で実行される（chezmoi 2.74.0 の隔離環境で確認）。12 の zsh 補完は対話シェルでしか使わないので、stdin が端末でない apply（リモート環境で install.sh を流すとき等）では `stdinIsATTY` で外している。pup の補完の生成と zcompile に時間がかかり、リモート環境のセットアップがタイムアウトしていたため。CI の `chezmoi execute-template < <file>` では stdin がファイルなので `stdinIsATTY` は常に false で、`--stdinisatty` も 2.74.0 では効かない。そのため run_ スクリプトの中身を `stdinIsATTY` で分岐すると、CI の shellcheck と `zsh-startup.yaml` の補完生成が空の描画結果を相手にすることになる。
 
 ### Chezmoi ファイル命名規則
 
@@ -378,7 +402,7 @@ run_ スクリプトは、必要なツールが見つからないときや処理
 
 | ワークフロー | トリガー | 処理 |
 |-------------|---------|------|
-| `ci.yaml` | push | ツールの導入確認、Go のテストと lint（gofmt / golangci-lint、設定は `.golangci.yml`）、シェルスクリプト・描画した run_ スクリプト・workflow の lint（shellcheck / actionlint）、zsh の構文（macOS のみ）、jsonnet の評価、`task check`（自動生成ファイルの diff）、`actions.lock` の検証（`gh-actions-lock --verify`）、chezmoi テンプレートの描画 |
+| `ci.yaml` | push | ツールの導入確認、mise の lock が今の mise の `mise lock` の結果と一致するか（Ubuntu のみ）、Go のテストと lint（gofmt / golangci-lint、設定は `.golangci.yml`）、シェルスクリプト・描画した run_ スクリプト・workflow の lint（shellcheck / actionlint）、zsh の構文（macOS のみ）、jsonnet の評価、`task check`（自動生成ファイルの diff）、`actions.lock` の検証（`gh-actions-lock --verify`、Ubuntu のみ）、chezmoi テンプレートの描画 |
 | `lockfiles-and-checksums.yaml` | push（`.mise.toml` / `.mise-bootstrap-version` / `dot_config/mise/config.toml` 変更時、`main` / `lazy-lock-update` ブランチを除く） | `mise lock`（ルート + `dot_config/mise/`）→ `fill-lockfile-checksums.sh` を Renovate PR ブランチへ commit |
 | `mise-bootstrap.yaml` | push（`.mise-bootstrap-version` 変更時） | `mise generate bootstrap` |
 | `lazy-lock.yaml` | nvim 設定変更 / 週次 cron | Lazy.nvim lockfile 更新（PR 作成 or Renovate PR へコミット） |
