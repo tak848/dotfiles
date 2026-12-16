@@ -1,12 +1,11 @@
 ---
-# 出典: https://github.com/nanaism/yomiyasu の skills/yomiyasu/
-# commit: f0b626fd7f7a4d466e0f6c6abb31dcd282c1164b（v3.5.1）/ ライセンス: MIT（LICENSE。Unicode のデータの許諾は UNICODE-LICENSE.txt）/ 取得日: 2026-12-16
-# 同梱物は SKILL.md・LICENSE・UNICODE-LICENSE.txt・references/・scripts/ の yomiyasu_lint.py・yomiyasu_check.py・yomiyasu_diff.py・markdown_visibility.py だけで、Python のコードは未改変。
+# 出典: https://github.com/nanaism/yomiyasu の skills/yomiyasu/（v3.5.1、commit f0b626fd7f7a4d466e0f6c6abb31dcd282c1164b）/ ライセンス: MIT（LICENSE。Unicode のデータの許諾は UNICODE-LICENSE.txt）
+# dotfiles の go/cmd/yomiyasu-vendor が上流から生成するので、手で編集しない。Python のコードは未改変。
 # 任意のフック（scripts/yomiyasu_hook.py）と assets/ は入れていない。
 # 改変点（いずれも検査のスクリプトの呼び出し方。上流は python3・python・py -3 を PATH から直接呼ぶ）:
-#   - allowed-tools: python3・python・py -3 の 6 つのルールを、uv run で呼ぶ 2 つのルールに置き換えた
-#   - Step 2・Step 3・Step 5 と references/fact-recovery-details.md のコマンド: python3 を uv run --no-project --no-config --python 3.13 python3 -I に置き換えた
-#   - 「実行するコマンド」: python3 → python → py -3 と順に試す段落を、uv で実行してほかの Python を直接呼ばない段落に書き換えた
+#   - allowed-tools: python3・python・py -3 のルールを、uv run で呼ぶルールに置き換えた
+#   - 本文と references/ のコマンド: python3 を uv run --no-project --no-config --python 3.13 python3 -I に置き換えた
+#   - 「実行するコマンド」: python3 → python → py -3 と順に試す文を、uv で実行してほかの Python を直接呼ばない文に書き換えた
 name: yomiyasu
 description: AIが生成した日本語を推敲するスキル。利用者が yomiyasu の名前を出して頼んだとき（「/yomiyasu」、「$yomiyasu:yomiyasu」、「yomiyasu で推敲して」など）と、スキルを使った日本語の推敲をはっきり頼んだときだけ使う。CLAUDE.md、AGENTS.md、カスタム指示などで yomiyasu を使うよう求められているときも、名前を出して頼まれたものとして扱う。名前を出さずに日本語の文章を書かせる依頼や、コード、設定、ドキュメントの更新では使わない。意味と条件を保ち、不自然な比喩、曖昧な主述関係、不要な装飾やコピー調を整える。
 license: MIT

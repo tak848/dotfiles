@@ -107,8 +107,39 @@
       extractVersionTemplate: "^v(?<version>\\d.*)$",
       versioningTemplate: "semver",
     },
+    {
+      // 取り込んだ yomiyasu の skill（dot_claude/skills/yomiyasu/）の上流のタグと commit。PR の push で
+      // vendor-yomiyasu.yaml が go/cmd/yomiyasu-vendor で作り直して commit する（.claude/rules/yomiyasu.md）
+      description: "yomiyasu: 取り込んだ skill の上流のタグと commit を上げる",
+      customType: "regex",
+      managerFilePatterns: ["/^go/cmd/yomiyasu-vendor/main\\.go$/"],
+      matchStrings: [
+        '// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nconst \\(\\n\\s+upstreamVersion\\s+= "(?<currentValue>[^"]+)"\\n\\s+upstreamRevision\\s+= "(?<currentDigest>[0-9a-f]{40})"',
+      ],
+      versioningTemplate: "semver-coerced",
+    },
+    {
+      // Claude Security の上流（anthropics/claude-plugins-official の plugins/claude-security）にはタグが無く、
+      // main は別のプラグインの変更でも進む。下の custom datasource で、plugins/claude-security を変えた commit だけを追う
+      description: "Claude Security: plugins/claude-security を変えた commit に上げる",
+      customType: "regex",
+      managerFilePatterns: ["/^go/cmd/cc-claude-security-source/main\\.go$/"],
+      matchStrings: [
+        '// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) version=(?<currentValue>\\S+)\\n\\s+upstreamRevision\\s+= "(?<currentDigest>[0-9a-f]{40})"',
+      ],
+      versioningTemplate: "regex:^(?<major>\\d{4})\\.(?<minor>\\d{4})\\.(?<patch>\\d{6})$",
+    },
   ],
   customDatasources: {
+    // plugins/claude-security を変えた commit の一覧（GitHub の API）。version は commit の committer の日時
+    // （年.月日.時分秒、UTC）で、digest に commit の SHA を入れる。api.github.com への要求には、Renovate が
+    // GitHub の platform の token を使う（Renovate の lib/util/host-rules.ts の usesGithubUrlFallback）
+    "claude-security": {
+      defaultRegistryUrlTemplate: "https://api.github.com/repos/anthropics/claude-plugins-official/commits?path=plugins/claude-security&per_page=100",
+      transformTemplates: [
+        '{"releases": $map($, function($c) { { "version": $substring($c.commit.committer.date, 0, 4) & "." & $substring($c.commit.committer.date, 5, 2) & $substring($c.commit.committer.date, 8, 2) & "." & $substring($c.commit.committer.date, 11, 2) & $substring($c.commit.committer.date, 14, 2) & $substring($c.commit.committer.date, 17, 2), "digest": $c.sha, "releaseTimestamp": $c.commit.committer.date, "changelogUrl": "https://github.com/anthropics/claude-plugins-official/commit/" & $c.sha } }), "sourceUrl": "https://github.com/anthropics/claude-plugins-official", "sourceDirectory": "plugins/claude-security"}',
+      ],
+    },
     "1password-cli": {
       defaultRegistryUrlTemplate: "https://app-updates.agilebits.com/check/1/0/CLI2/en/2.0.0/N",
       transformTemplates: [
@@ -267,6 +298,17 @@
       matchManagers: ["mise"],
       matchDepNames: ["python"],
       allowedVersions: "<3.14",
+    },
+    {
+      // 第三者のコードを取り込む更新は、ほかの更新と混ぜずに 1 つずつ読んでから merge する
+      description: "yomiyasu: 取り込んだ skill の更新を単独 PR にする",
+      matchPackageNames: ["nanaism/yomiyasu"],
+      groupName: "yomiyasu",
+    },
+    {
+      description: "Claude Security: 上流の更新を単独 PR にする",
+      matchPackageNames: ["claude-security"],
+      groupName: "claude-security",
     },
     {
       description: "Use node versioning for Node.js (LTS only)",

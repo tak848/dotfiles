@@ -1,0 +1,81 @@
+name: Regenerate vendored yomiyasu
+
+# Renovate が go/cmd/yomiyasu-vendor/main.go の上流のタグと commit を上げた push で、dot_claude/skills/yomiyasu/ を
+# 作り直して同じブランチに commit する（.claude/rules/yomiyasu.md）。生成コマンドや workflow を変えた push でも動く
+on:
+  push:
+    branches-ignore:
+      - main
+      - lazy-lock-update
+    paths:
+      - "go/cmd/yomiyasu-vendor/**"
+      - ".github/workflows/vendor-yomiyasu.yaml"
+
+# commit は作り直しの後で作る GitHub App token で行うので、GITHUB_TOKEN は読み取りだけでよい
+permissions:
+  contents: read
+
+# lockfiles-and-checksums.yaml と同じく、group は workflow ごとに分け、同じブランチの古い run を止める
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # go は dot_config/mise/config.toml の版を使う（ci.yaml と同じ）
+      MISE_CONFIG_FILE: ${{ github.workspace }}/dot_config/mise/config.toml
+    steps:
+      # push 時点の SHA ではなくブランチの先頭を取る（lockfiles-and-checksums.yaml の Checkout を参照）
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+
+      - name: Read mise version from .mise-bootstrap-version
+        run: |
+          source .mise-bootstrap-version
+          echo "MISE_VERSION=$MISE_VERSION" >> "$GITHUB_ENV"
+
+      - name: Setup mise
+        uses: jdx/mise-action@v5.6.1
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install: false
+          cache: false
+
+      # 上流のファイルを取得して書き換えるだけで、取得したコードは実行しない。それでも App token を作る前に行う
+      - name: Regenerate dot_claude/skills/yomiyasu
+        id: regenerate
+        run: |
+          set -euo pipefail
+          mise install go
+          mise exec go -- go run ./go/cmd/yomiyasu-vendor
+          if [ -n "$(git status --porcelain -- dot_claude/skills/yomiyasu)" ]; then
+            git status --short -- dot_claude/skills/yomiyasu
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "dot_claude/skills/yomiyasu は固定した版のままです。"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate GitHub App Token
+        if: steps.regenerate.outputs.changed == 'true'
+        uses: actions/create-github-app-token@v3.4.0
+        id: app-token
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+      - name: Commit via GraphQL
+        if: steps.regenerate.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          FILES: dot_claude/skills/yomiyasu
+          MESSAGE: "chore: yomiyasu の skill を固定した上流の版から作り直す"
+        run: bash .github/scripts/commit-via-graphql.sh

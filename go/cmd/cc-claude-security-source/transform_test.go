@@ -250,11 +250,20 @@ func stringCode(code int) string {
 	return "0"
 }
 
-// 実ソースは明示した専用一時領域から読むだけで、CI で外部コードを取得・実行しない。
+// 固定した commit の実ソースを変換できるかを確かめる。CC_SECURITY_UPSTREAM_FIXTURE に取得済みのフォルダを渡すか、
+// CC_SECURITY_UPSTREAM_FETCH=1 で fetch と同じ取得をする（CI は後者。Renovate が固定 SHA を上げた PR で、
+// 配布先で生成に失敗する前に気づくため）。取得したコードは実行せず、変換するだけ。
 func TestPinnedUpstream(t *testing.T) {
 	source := os.Getenv("CC_SECURITY_UPSTREAM_FIXTURE")
+	if source == "" && os.Getenv("CC_SECURITY_UPSTREAM_FETCH") == "1" {
+		fetched, err := fetch(t.Context(), t.TempDir(), os.Stderr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		source = fetched
+	}
 	if source == "" {
-		t.Skip("固定版の実ソース検証は手動指定時だけ実行")
+		t.Skip("固定版の実ソース検証は CC_SECURITY_UPSTREAM_FIXTURE か CC_SECURITY_UPSTREAM_FETCH=1 のときだけ実行")
 	}
 	dir := t.TempDir()
 	if err := copyTree(source, dir); err != nil {

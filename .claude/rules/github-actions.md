@@ -12,6 +12,7 @@ paths:
 |-------------|---------|------|
 | `ci.yaml` | push | ツールの導入確認、mise の lock が今の mise の `mise lock` の結果と一致するか（Ubuntu のみ）、Go のテストと lint（gofmt / golangci-lint、設定は `.golangci.yml`）、シェルスクリプト・描画した run_ スクリプト・workflow の lint（shellcheck / actionlint）、zsh の構文（macOS のみ）、jsonnet の評価、`task check`（自動生成ファイルの diff）、`actions.lock` の検証（`gh-actions-lock --verify`、Ubuntu のみ）、chezmoi テンプレートの描画 |
 | `lockfiles-and-checksums.yaml` | push（`.mise.toml` / `.mise-bootstrap-version` / `dot_config/mise/config.toml` 変更時、`main` / `lazy-lock-update` ブランチを除く） | `mise lock`（ルート + `dot_config/mise/`）→ `fill-lockfile-checksums.sh` を Renovate PR ブランチへ commit |
+| `vendor-yomiyasu.yaml` | push（`go/cmd/yomiyasu-vendor/` 変更時、`main` / `lazy-lock-update` ブランチを除く） | `go run ./go/cmd/yomiyasu-vendor` で `dot_claude/skills/yomiyasu/` を作り直して commit（`.claude/rules/yomiyasu.md`） |
 | `mise-bootstrap.yaml` | push（`.mise-bootstrap-version` 変更時） | `mise generate bootstrap` |
 | `lazy-lock.yaml` | nvim 設定変更 / 週次 cron | Lazy.nvim lockfile 更新（PR 作成 or Renovate PR へコミット） |
 | `zsh-startup.yaml` | PR（zsh の設定・mise の設定の変更時）/ 手動 | macOS と Linux で zsh の起動時間を測り、時間のかかっている箇所とあわせて job summary（Markdown）と PR artifact（「zsh の起動時間」。HTML）に出し、PR のコメントからリンクする（合否は判定しない。コメントは 1 件を書き換える） |
