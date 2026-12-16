@@ -4,6 +4,7 @@
 # `mise bootstrap` を実行したときだけ適用され、mise install やシェルの起動では何もしない。
 # chezmoi apply / update では run_onchange_after_30-mise-bootstrap.sh.tmpl が、このファイルが変わったときに
 # `mise bootstrap --only packages,macos-defaults` で適用する（stdin が端末のときだけ）。
+# mise がこのファイルを読むよう、シェルで MISE_GLOBAL_CONFIG_FILE を設定しない（設定すると conf.d を読まない）。
 # 設計の判断は .claude/rules/macos-bootstrap.md に書いた。
 
 [bootstrap.macos]
@@ -26,7 +27,7 @@ command_line_tools = true
 
 "brew-cask:ghostty" = "latest" # ターミナル
 # tap の 2 つ（cmux / aerospace）は Homebrew の API のメタデータが無く、mise は tap の Ruby の定義を評価する。
-# そのため Ruby 3 以上が要り、PATH 上に無ければ mise が ruby を入れる（macOS の /usr/bin/ruby は 2.6）
+# そのため Ruby 3 以上が要り、config.toml で版を固定した ruby を使う（macOS の /usr/bin/ruby は 2.6）
 "brew-cask:manaflow-ai/cmux/cmux" = "latest" # AI コーディングエージェント向け macOS ターミナル
 "brew-cask:nikitabobko/tap/aerospace" = "latest" # タイリングウィンドウマネージャ
 "brew-cask:macvim" = "latest"

@@ -25,8 +25,9 @@ export AQUA_ROOT_DIR="${XDG_DATA_HOME}/aquaproj-aqua"
 [[ ":$PATH:" == *":${AQUA_ROOT_DIR}/bin:"* ]] || export PATH="${AQUA_ROOT_DIR}/bin:$PATH"
 [[ ":$PATH:" == *":${XDG_DATA_HOME}/mise/shims:"* ]] || export PATH="${XDG_DATA_HOME}/mise/shims:$PATH"
 
-# mise 設定
-export MISE_GLOBAL_CONFIG_FILE="${XDG_CONFIG_HOME}/mise/config.toml"
+# mise のグローバルの設定は $XDG_CONFIG_HOME/mise/ から読ませる（MISE_CONFIG_DIR が無ければ mise はそこを見る）。
+# MISE_GLOBAL_CONFIG_FILE は設定しない。設定するとグローバルの設定がそのファイル 1 つだけになり、
+# macOS で配る conf.d/macos.toml（mise bootstrap の宣言）が読まれない
 
 # Claude Code auto updater を無効化
 export CLAUDE_CODE_AUTO_UPDATE=false

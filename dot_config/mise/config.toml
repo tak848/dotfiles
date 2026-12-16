@@ -60,7 +60,8 @@ AZ_PYTHON = '{{ env.XDG_DATA_HOME | default(value=env.HOME ~ "/.local/share") }}
 # - シェルの起動で呼ぶもの: direnv, starship, fzf, zoxide
 # - ほかのプログラムが裏で呼ぶもの: ccgate と jq（Claude Code / Codex の hook）, gh と git-credential-manager
 #   （git の credential helper）, CLIProxyAPI（claudex / claudep は起動を 5 秒しか待たない）
-# - ほかのツールの実行や install に使うランタイム: node（npm backend のツール）, python（後述）
+# - ほかのツールの実行や install に使うランタイム: node（npm backend のツール）, python（後述）,
+#   ruby（後述。run_onchange_after_30 の mise bootstrap が使う）
 
 # ============================================
 # ランタイム（core backend）
@@ -75,6 +76,10 @@ go = "1.27.5"
 # snowflake-cli が pyyaml==6.0.2（cp314 の wheel が無い）を固定しているので 3.13 に留める。
 # shims からは外している（[settings] の shims.exclude）ので、lazy にしても初回の実行で入れる shim が作られない。
 python = "3.13.18"
+# macOS の mise bootstrap（conf.d/macos.toml）が、Homebrew の API にメタデータの無い tap の cask（cmux / aerospace）を
+# 読むときに、tap の Ruby の定義を評価するのに使う（Ruby 3 以上が要り、macOS の /usr/bin/ruby は 2.6）。
+# config に無いと mise が ruby の最新版を lock に載せずに入れるので、版を固定して置く。macOS だけで入れる。
+ruby = { version = "4.0.10", os = ["macos"] }
 
 # ============================================
 # aqua CLI（github backend）

@@ -15,6 +15,10 @@ macOS 以外と、stdin が端末でない apply（install.sh を流す自動の
 
 {{ template "path-setup.tmpl" . }}
 
+# MISE_GLOBAL_CONFIG_FILE があると mise は conf.d/macos.toml を読まず、何もしないで成功として記録される。
+# .zshenv はもう設定しないが、更新前に開いたシェルから chezmoi update を実行すると古い値を受け継ぐので外す。
+unset MISE_GLOBAL_CONFIG_FILE
+
 # packages は Command Line Tools の確認（無ければ入れる）とパッケージ、macos-defaults は macOS の設定。
 # ほかの part（tools / dotfiles など）は chezmoi と run_onchange_after_10 が受け持つので動かさない。
 # --yes は mise の確認を飛ばすだけで、sudo のパスワードは端末で聞かれる。

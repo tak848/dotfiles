@@ -13,7 +13,7 @@ if [ -f "$HOME/.profile" ]; then
 fi
 
 {{ template "path-setup.tmpl" . }}
-export MISE_GLOBAL_CONFIG_FILE="${XDG_CONFIG_HOME}/mise/config.toml"
+# MISE_GLOBAL_CONFIG_FILE は設定しない（.zshenv の mise の節を参照）
 {{- if and (eq .chezmoi.os "darwin") (stat (joinPath .chezmoi.homeDir ".rd/bin")) }}
 
 # Rancher Desktop の PATH 管理（rcfiles モード）は、ログインシェル向けに
