@@ -3,7 +3,7 @@ set -e
 
 # clone 後に手動で実行する初回セットアップ用スクリプト。
 #
-# - chezmoi が既に PATH にあればそのまま `chezmoi init --apply --force tak848`
+# - chezmoi が既に PATH にあればその chezmoi で apply する
 # - 無ければリポジトリ同梱の mise bootstrap script で mise を起動し、
 #   ルート .mise.toml で pin した chezmoi を install してから apply する
 #
@@ -18,8 +18,30 @@ set -e
 
 cd "$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
 
+# 使い方: init_and_apply <chezmoi を起動するコマンド...>
+#
+# chezmoi init はソースディレクトリ（~/.local/share/chezmoi）に git の repo が既にあると、clone も pull も
+# せずにそのソースで apply する（chezmoi の docs の init の 1 番目の手順。2.75.0 で、上流を進めてから
+# init --apply をやり直しても古い中身のまま配られることを確かめた）。前の実行の HOME が残る環境で
+# install.sh を流し直すと、古いソースの config.toml・.chezmoiignore・run_ スクリプトがそのまま使われる。
+# リモート環境のセットアップで、.chezmoiignore で外したはずの zsh の補完の生成（run_onchange_after_12）が
+# 走ってタイムアウトしたとき、pup は main の 3.2.3 ではなく 2.6.1（11/23〜12/11 の main の版）で動いていた。
+# そのため init では clone だけをし、chezmoi update で上流から pull してから apply する。
+# clone した直後なら pull では何も変わらない。
+#
+# apply の前に、使うソースの commit と stdin が端末かを出す。.chezmoiignore は stdin が端末でない apply で
+# zsh の補完の生成と mise bootstrap を外すので、セットアップのログからどのソースで何が外れたかを確かめられる。
+init_and_apply() {
+  "$@" init --force tak848
+  "$@" update --apply=false
+  if [ -t 0 ]; then stdin_state=端末; else stdin_state=端末でない; fi
+  echo "chezmoi のソース: $("$@" source-path)（$("$@" git -- rev-parse --short HEAD)）、stdin: ${stdin_state}"
+  "$@" apply --force
+}
+
 if command -v chezmoi >/dev/null 2>&1; then
-  exec chezmoi init --apply --force tak848
+  init_and_apply chezmoi
+  exit 0
 fi
 
 MISE_BOOTSTRAP="$(pwd)/dot_local/bin/executable_mise"
@@ -45,5 +67,5 @@ MISE="$TMP_BIN_DIR/mise"
 # ルート .mise.toml の tools を install（chezmoi 含む）
 "$MISE" install
 
-# mise が用意した chezmoi を呼び出して初回 apply
-"$MISE" exec -- chezmoi init --apply --force tak848
+# mise が用意した chezmoi を呼び出して apply
+init_and_apply "$MISE" exec -- chezmoi

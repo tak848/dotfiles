@@ -146,7 +146,7 @@ mise.lock は実行環境（macOS/Linux）によって結果が異なる[既知�
 
 run_ スクリプトは、必要なツールが見つからないときや処理に失敗したときに非ゼロで終える。警告だけ出して exit 0 で抜けると chezmoi は成功として記録し、スクリプトの内容が変わるまで再実行しない。非ゼロで終えれば次の apply で再試行される。
 
-条件によって飛ばしたい run_ スクリプトも、同じ理由でスクリプトの中で判定して exit 0 しない。`.chezmoiignore` のテンプレートで外せば、その回は実行も state の記録もされず、条件が満たされた次の apply で実行される（chezmoi 2.74.0 の隔離環境で確認）。12 の zsh 補完は対話シェルでしか使わないので、stdin が端末でない apply（リモート環境で install.sh を流すとき等）では `stdinIsATTY` で外している。pup の補完の生成と zcompile に時間がかかり、リモート環境のセットアップがタイムアウトしていたため。CI の `chezmoi execute-template < <file>` では stdin がファイルなので `stdinIsATTY` は常に false で、`--stdinisatty` も 2.74.0 では効かない。そのため run_ スクリプトの中身を `stdinIsATTY` で分岐すると、CI の shellcheck と `zsh-startup.yaml` の補完生成が空の描画結果を相手にすることになる。
+条件によって飛ばしたい run_ スクリプトも、同じ理由でスクリプトの中で判定して exit 0 しない。`.chezmoiignore` のテンプレートで外せば、その回は実行も state の記録もされず、条件が満たされた次の apply で実行される（chezmoi 2.74.0 の隔離環境で確認）。12 の zsh 補完は対話シェルでしか使わないので、stdin が端末でない apply（リモート環境で install.sh を流すとき等）では `stdinIsATTY` で外している。pup の補完の生成と zcompile に時間がかかり、リモート環境のセットアップがタイムアウトしていたため。この除外が入った後も、リモート環境で install.sh を流すと 12 が走ってタイムアウトした。そのとき pup は main の 3.2.3 ではなく 2.6.1 で動いていて、前の実行で clone した古いソースがそのまま使われていた（chezmoi init はソースディレクトリに repo が既にあると clone も pull もしない。2.75.0 で確認）。そのため install.sh は、init では clone だけをし、`chezmoi update` で pull してから apply する。リモート環境の stdin が端末でないことは確かめていない。install.sh は apply の前に、使うソースの commit と stdin が端末かを出す。CI の `chezmoi execute-template < <file>` では stdin がファイルなので `stdinIsATTY` は常に false で、`--stdinisatty` も 2.74.0 では効かない。そのため run_ スクリプトの中身を `stdinIsATTY` で分岐すると、CI の shellcheck と `zsh-startup.yaml` の補完生成が空の描画結果を相手にすることになる。
 
 ### Chezmoi ファイル命名規則
 
