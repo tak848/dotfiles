@@ -73,7 +73,7 @@ jobs:
       # 行えば起動する。PR の作成・ラベル付けは従来どおり GITHUB_TOKEN（App の権限は commit 用の範囲しか
       # 確かめていないため）
       - name: Generate GitHub App Token
-        uses: actions/create-github-app-token@v3.4.0
+        uses: actions/create-github-app-token@v3.5.0
         id: app-token
         with:
           app-id: ${{ vars.APP_ID }}
@@ -130,7 +130,7 @@ jobs:
           cp ~/.config/nvim/lazy-lock.json dot_config/nvim/
 
       - name: Generate GitHub App Token
-        uses: actions/create-github-app-token@v3.4.0
+        uses: actions/create-github-app-token@v3.5.0
         id: app-token
         with:
           app-id: ${{ vars.APP_ID }}
