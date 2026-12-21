@@ -1,5 +1,5 @@
 ---
-# 出典: https://github.com/nanaism/yomiyasu の skills/yomiyasu/（v3.5.1、commit f0b626fd7f7a4d466e0f6c6abb31dcd282c1164b）/ ライセンス: MIT（LICENSE。Unicode のデータの許諾は UNICODE-LICENSE.txt）
+# 出典: https://github.com/nanaism/yomiyasu の skills/yomiyasu/（v3.6.0、commit d0cb703cbca12320bbd800bd7a3ec3fd35a03288）/ ライセンス: MIT（LICENSE。Unicode のデータの許諾は UNICODE-LICENSE.txt）
 # dotfiles の go/cmd/yomiyasu-vendor が上流から生成するので、手で編集しない。Python のコードは未改変。
 # 任意のフック（scripts/yomiyasu_hook.py）と assets/ は入れていない。
 # 改変点（いずれも検査のスクリプトの呼び出し方。上流は python3・python・py -3 を PATH から直接呼ぶ）:
@@ -11,7 +11,7 @@ description: AIが生成した日本語を推敲するスキル。利用者が y
 license: MIT
 allowed-tools: Bash(uv run --no-project --no-config --python 3.13 python3 -I ${CLAUDE_SKILL_DIR}/scripts/yomiyasu_lint.py *) Bash(uv run --no-project --no-config --python 3.13 python3 -I ${CLAUDE_SKILL_DIR}/scripts/yomiyasu_check.py *)
 metadata:
-  version: "3.5.1"
+  version: "3.6.0"
 ---
 
 # yomiyasu
