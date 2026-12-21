@@ -101,7 +101,7 @@ jobs:
           bash .github/scripts/fill-lockfile-checksums.sh mise.lock dot_config/mise/mise.lock
 
       - name: Generate GitHub App Token
-        uses: actions/create-github-app-token@v3.4.0
+        uses: actions/create-github-app-token@v3.5.0
         id: app-token
         with:
           app-id: ${{ vars.APP_ID }}
