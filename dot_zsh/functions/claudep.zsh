@@ -133,7 +133,7 @@ claudep() {
     # （詳細は .claude/rules/codex-models.md の claudep の節）。
     local caps="effort,xhigh_effort,thinking,adaptive_thinking,interleaved_thinking"
 
-    # CLAUDE_CODE_MAX_CONTEXT_TOKENS は Claude Code が認識できる ID（claude-opus-5-5 など）には DISABLE_COMPACT を
+    # CLAUDE_CODE_MAX_CONTEXT_TOKENS は Claude Code が認識できる ID（claude-opus-5-6 など）には DISABLE_COMPACT を
     # 併用しない限り効かず、認識できない ID（gpt-* と、2.1.324 からは claude-sonnet-latest のような未認識の
     # claude-*）にだけ効く（model-config "Which IDs CLAUDE_CODE_MAX_CONTEXT_TOKENS applies to"）。
     # Claude 側の context 判定はそのままに、gpt-* に切り替えた時だけ Codex の実 context 長（872K、根拠は

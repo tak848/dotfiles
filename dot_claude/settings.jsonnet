@@ -57,8 +57,8 @@ local mcpAllow = [
   // 200K トークンを超える会話を約 54 分放置すると、prompt cache が切れる前に自動で compact する
   // idle compaction（2.1.299+）を止める。戻ったときに全体を読み直す代わりに、要約で細部を失わない。
   idleCompaction: false,
-  // auto-compact の閾値を 1M にする（Opus 5.5 では約 967K で compact する）。2.1.334 から、1M のモデル
-  // （Opus 5.5 / Sonnet 5.5 / Haiku 5.5 / Fable）の既定 auto が 400K 付近（約 367K で compact）になった
+  // auto-compact の閾値を 1M にする（Opus 5.6 では約 967K で compact する）。2.1.334 から、1M のモデル
+  // （Opus 5.6 / Sonnet 5.6 / Haiku 5.5 / Fable など）の既定 auto が 400K 付近（約 367K で compact）になった
   // （公式 docs model-config "Compaction near 400K on a 1M model"）。/autocompact や一度だけ出る
   // 「Autocompact now defaults to 400k tokens」への答えは ~/.claude/settings.json の modelSettings に保存されるが、
   // 次に jsonnet から作り直したときに消える。ここで全モデルに指定する。値は各モデルの context window で
@@ -251,7 +251,7 @@ local mcpAllow = [
   // 未設定（デフォルト）は true 扱い（cBr() の `!== false` 判定）のため、明示的に false にする必要がある。
   // permissions.disableAutoMode 追加後は冗長だが、二重の保険として残す。
   useAutoModeDuringPlan: false,
-  model: 'claude-opus-5-5[1m]',
+  model: 'claude-opus-5-6[1m]',
 
   // https://code.claude.com/docs/en/env-vars
   env: {
@@ -296,8 +296,9 @@ local mcpAllow = [
   // 値は low / medium / high / xhigh のみで、max は effortLevel でも modelSettings でも受け付けない
   // （--effort max / /effort max のセッション単位のみ）。
   // ユーザー設定（~/.claude/settings.json）の top-level effortLevel は、/effort がモデル別になる前の旧形式として
-  // 扱われ、Opus 5.5・Sonnet 5.5・Haiku 5.5・Fable 5.2 と、それ以降に出たモデルには反映されない（公式 docs
-  // settings-reference の effortLevel。2.1.280 の "no longer apply to newly released models" の実体）。
+  // 扱われ、Opus 5.5・Sonnet 5.5・Haiku 5.5・Fable 5.2 と、それ以降に出たモデル（Opus 5.6・Sonnet 5.6 など）には
+  // 反映されない（公式 docs settings-reference の effortLevel。2.1.280 の "no longer apply to newly released
+  // models" の実体）。
   // 反映されるのはそれより前のモデル（claude-opus-5 / claude-sonnet-5 / claude-fable-5-1 など）と、
   // 未認識 ID（modelSettings に書いていない gpt-*。claudex の gpt-6.1-sol など）だけ。
   // 新しいモデルは下の modelSettings に明示すること。
@@ -307,13 +308,17 @@ local mcpAllow = [
   // Fable 5.2 / 5.1 と GPT-6 Astra（claudex / claudeap / gpt-review が使う）は high に下げる。
   // Fable 5.2（2.1.321 で fable エイリアスの既定になった）はモデルの既定が medium（公式 docs model-config）なので、
   // 他のモデルと揃えて high を明示する。Fable 5.1 は /model claude-fable-5-1 で戻したとき用に残す。
-  // Opus 5.5 / Sonnet 5.5 / Haiku 5.5 はモデルの既定が medium で、上の effortLevel が反映されないので xhigh を明示する。
+  // Opus 5.6 / Sonnet 5.6（2.1.354 で opus / sonnet エイリアスの既定になった）と Haiku 5.5 はモデルの既定が medium で、
+  // 上の effortLevel が反映されないので xhigh を明示する。5.5 のエントリは 5.6 に引き継がれない（2.1.354 の changelog）。
+  // Opus 5.5 / Sonnet 5.5 は /model claude-opus-5-5 などで戻したとき用に残す。
   // Haiku 5.5 は 2.1.293 から haiku エイリアスの既定で、effort に対応している（Haiku 4.5 は非対応だった）。
   // 2.1.317 から、main と別のモデルの subagent は session の effort ではなくそのモデルの値を使うので、
   // model: haiku の subagent にはここの値が使われる。
   // gpt-* のような未認識 ID もキーに書けば primary / subagent の両方で output_config.effort に反映される
   // （捕捉サーバーで確認済み）。ただし未認識 ID には alias 展開が無いので、-fast 別名は別エントリが要る。
   modelSettings: {
+    'claude-opus-5-6': { effortLevel: 'xhigh' },
+    'claude-sonnet-5-6': { effortLevel: 'xhigh' },
     'claude-opus-5-5': { effortLevel: 'xhigh' },
     'claude-sonnet-5-5': { effortLevel: 'xhigh' },
     'claude-haiku-5-5': { effortLevel: 'xhigh' },
