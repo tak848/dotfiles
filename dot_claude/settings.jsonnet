@@ -281,10 +281,12 @@ local mcpAllow = [
     // DISABLE_TELEMETRY: '1',
     DISABLE_ERROR_REPORTING: '1',
     CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: '1',
-    // subagent の同時実行数の上限。既定は 2.1.349 から 64（メモリ 4GB 以下は 32）で、それ以前は 20。
-    // claudex（GPT-6.1 Sol）利用時に subagent が際限なく生成されることがあったので、20 のまま据え置く。
-    // 何段まで subagent を置けるか（CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH）は既定（2.1.219 から 3）に任せる。
-    CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS: '20',
+    // subagent の 2 つの上限。今の Claude Code の既定と同じ値を明示しておき、既定がまた変わっても
+    // 上限が気づかないうちに変わらないようにする。
+    // - 同時実行数。既定は 2.1.349 から 64（メモリ 4GB 以下は 32）で、それ以前は 20
+    // - main の会話の下に何段まで subagent を置けるか。既定は 2.1.219 から 3
+    CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS: '64',
+    CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH: '3',
     // 実験的 Agent Teams は無効化する。teammate（subagent）の permission request が
     // PermissionRequest hook を経由せず端末の手動プロンプトに直行し、ccgate による許可判定が
     // バイパスされる既知バグ（anthropics/claude-code#23983, open）があるため。
