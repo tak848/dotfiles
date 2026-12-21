@@ -139,8 +139,9 @@ claudex() {
     # （2026-08-31 時点。おそらく 1,000,000 から出力 128,000 を引いた値）。GPT-6 の astra / sol / luna も同じ 872000。
     # カタログは過去に 272K ↔ 372K と揺れているので、巻き戻ったら CLAUDEX_CONTEXT_TOKENS で下げる。
     #
-    # compaction は Claude Code の既定の閾値で走る。カタログが巻き戻ったときに早めに compaction させたいなら、
-    # dot_zshenv.tmpl でコメントアウトしてある CLAUDE_CODE_AUTO_COMPACT_WINDOW を model context より小さい値で戻す。
+    # compaction の閾値は settings.jsonnet の autoCompactWindow（1M）がここで宣言した window で頭打ちになった値。
+    # カタログが巻き戻ったときに早めに compaction させたいなら、dot_zshenv.tmpl でコメントアウトしてある
+    # CLAUDE_CODE_AUTO_COMPACT_WINDOW を model context より小さい値で戻す（素の Claude の閾値も同じ値になる）。
     #
     # settings ファイルの env は OS 環境変数に勝つため、プロジェクトの .claude/settings.json が同じ変数を
     # 設定していても上書きできるよう --settings で渡す。優先順位は Managed > Command-line > Local >
@@ -172,8 +173,13 @@ claudex() {
     # 問題が出たら ENABLE_TOOL_SEARCH=false を戻す（全ツールを最初から載せる）。
     #
     # CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC は settings.jsonnet と同様に設定しない
-    # （remote-control の eligibility チェックがブロックされるため）。無駄なモデル呼び出し自体は
-    # settings.jsonnet の DISABLE_NON_ESSENTIAL_MODEL_CALLS で既に止まっている
+    # （remote-control の eligibility チェックがブロックされるため）。
+    #
+    # CLAUDE_CODE_RESUME_HINT_COMMAND（2.1.323+）で、終了時の案内を `claude --resume <id>` ではなく
+    # `claudex --resume <id>`（claudexf なら claudexf）にする。素の claude で再開すると gpt-* のリクエストが
+    # Anthropic に送られるため。settings の env に書いても無視されるので、起動時の環境変数で渡す。
+    local resume_name=claudex
+    [[ -n "$suffix" ]] && resume_name=claudexf
     env \
     ANTHROPIC_BASE_URL="http://127.0.0.1:${port}" \
     ANTHROPIC_AUTH_TOKEN="unused" \
@@ -189,6 +195,7 @@ claudex() {
     CLAUDE_CODE_SUBAGENT_MODEL="${model%\[*}" \
     CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY=3 \
     CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK=1 \
+    CLAUDE_CODE_RESUME_HINT_COMMAND="$resume_name" \
         claude --model "$model" --settings "$settings" "$@"
 }
 
