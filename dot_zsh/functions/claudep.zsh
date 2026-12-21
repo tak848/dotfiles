@@ -133,8 +133,9 @@ claudep() {
     # （詳細は .claude/rules/codex-models.md の claudep の節）。
     local caps="effort,xhigh_effort,thinking,adaptive_thinking,interleaved_thinking"
 
-    # CLAUDE_CODE_MAX_CONTEXT_TOKENS は claude-* を名乗る ID には（DISABLE_COMPACT を併用しない限り）効かず、
-    # 認識できない ID（gpt-*）にだけ効く（model-config.md "Correct the window for a gateway or custom model ID"）。
+    # CLAUDE_CODE_MAX_CONTEXT_TOKENS は Claude Code が認識できる ID（claude-opus-5-5 など）には DISABLE_COMPACT を
+    # 併用しない限り効かず、認識できない ID（gpt-* と、2.1.324 からは claude-sonnet-latest のような未認識の
+    # claude-*）にだけ効く（model-config "Which IDs CLAUDE_CODE_MAX_CONTEXT_TOKENS applies to"）。
     # Claude 側の context 判定はそのままに、gpt-* に切り替えた時だけ Codex の実 context 長（872K、根拠は
     # claudex.zsh のコメント）を宣言する。--settings で渡すのはプロジェクトの settings に勝たせるため
     local settings="{\"env\":{\"CLAUDE_CODE_MAX_CONTEXT_TOKENS\":\"${CLAUDEP_CONTEXT_TOKENS:-872000}\"}}"
@@ -157,10 +158,15 @@ claudep() {
     # ので、呼び出し元のシェルに入っていても継承しないよう明示的に外す。
     # claudex が付けている ANTHROPIC_DEFAULT_*_MODEL / CLAUDE_CODE_SUBAGENT_MODEL 等は
     # 「primary が gpt-*」前提の調整なので、Claude が primary の claudep では付けない
+    #
+    # CLAUDE_CODE_RESUME_HINT_COMMAND（2.1.323+）で、終了時の案内を `claude --resume <id>` ではなく
+    # `claudep --resume <id>`（claudeap / claudeapf から起動したときはその名前）にする。素の claude で再開すると
+    # router を通らず、gpt-* の subagent や primary が動かないため。settings の env に書いても無視される。
     env -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_API_KEY \
     ANTHROPIC_BASE_URL="http://127.0.0.1:${rport}" \
     ANTHROPIC_CUSTOM_MODEL_OPTION="$gpt_model" \
     ANTHROPIC_CUSTOM_MODEL_OPTION_SUPPORTED_CAPABILITIES="$caps" \
+    CLAUDE_CODE_RESUME_HINT_COMMAND="${_CLAUDEP_RESUME_NAME:-claudep}" \
     "${fable_env[@]}" \
         claude --settings "$settings" "${fable_args[@]}" "$@"
 }
@@ -170,7 +176,7 @@ claudep() {
 # claudex との違いは「Claude 側のスロットを丸ごと差し替えない」こと。Claude の quota は opus 以下の分だけ減る。
 # 上書き: CLAUDEP_FABLE_MODEL（既定 gpt-6-astra）
 claudeap() {
-    CLAUDEP_FABLE_MODEL="${CLAUDEP_FABLE_MODEL:-gpt-6-astra}" claudep "$@"
+    _CLAUDEP_RESUME_NAME=claudeap CLAUDEP_FABLE_MODEL="${CLAUDEP_FABLE_MODEL:-gpt-6-astra}" claudep "$@"
 }
 
 # claudeapf: claudeap の Codex priority tier 版。fable スロットを gpt-6-astra-fast（config.yaml の別名。CLIProxyAPI が
@@ -178,5 +184,5 @@ claudeap() {
 # usage の減りが早い。Claude Code の fast mode（fastMode）は Opus 専用で gpt-* には効かないので使わない。
 # Claude 側（opus / sonnet / haiku）は通常速度のまま。
 claudeapf() {
-    CLAUDEP_FABLE_MODEL="${CLAUDEP_FABLE_MODEL:-gpt-6-astra-fast}" claudep "$@"
+    _CLAUDEP_RESUME_NAME=claudeapf CLAUDEP_FABLE_MODEL="${CLAUDEP_FABLE_MODEL:-gpt-6-astra-fast}" claudep "$@"
 }

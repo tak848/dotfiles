@@ -18,7 +18,7 @@ dotfiles リポジトリ自体がカスタムマーケットプレイス (`tak84
 
 ### 設定ファイル
 
-- `modify_dot_claude.json` → `~/.claude.json` の `mcpServers`（Devin）、`remoteControlAtStartup` 設定、旧 MCP エントリの削除
+- `modify_dot_claude.json` → `~/.claude.json` の `mcpServers`（Devin）、旧 MCP エントリの削除（`remoteControlAtStartup` は `settings.jsonnet` に移した）
 - `settings.jsonnet` → `~/.claude/settings.json` を全体生成（Claude Code は書き込まない）
 - `ccgate.jsonnet` → `~/.claude/ccgate.jsonnet` の PermissionRequest 補助判定ルール（[tak848/ccgate](https://github.com/tak848/ccgate)）
 - `../ccgate.libsonnet` → `~/ccgate.libsonnet` の Claude/Codex 共通 ccgate ルール

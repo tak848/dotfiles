@@ -22,8 +22,6 @@ local mcpAllow = [
   // ccusage が読む ~/.claude/projects/**/*.jsonl の自動削除を実質無効化（デフォルト30日 → 10年）。
   // 過去の利用量集計が日々消えないようにするため。0 は無効値なので大きい値を指定する。
   cleanupPeriodDays: 3650,
-  // teammateMode は Agent Teams 用の設定。Agent Teams 無効化に伴い不要（下記 env 参照）。
-  // teammateMode: 'tmux',
   // Claude Code がコミット・PR に付ける attribution を全て消す。
   // かつて使っていた includeCoAuthoredBy は v2.0.62 で attribution に置き換えられた deprecated 設定で、
   // Co-Authored-By trailer と PR 本文の文言は消せるが session link は消せない。そのため remote session
@@ -50,10 +48,26 @@ local mcpAllow = [
   // 規約・コンテキストは CLAUDE.md / AGENTS.md / CLAUDE.local.md に集約する方針。
   // ref: https://code.claude.com/docs/en/memory#enable-or-disable-auto-memory
   autoMemoryEnabled: false,
-  // 2.1.247 で入った SendFeedback ツール（セッション中に問題が起きると Claude が
-  // フィードバック下書きを作り、/feedback からレビューして送れる）を無効化する。
-  // enum は notify（既定・下書きを作って通知）/ quiet（通知なしで作る）/ off（作らない）。
-  feedbackDrafts: 'off',
+  // ターン終わりの `done 6:05 PM` と transcript viewer の時刻を 24 時間表記にする（2.1.257+）。
+  timeFormat: '24-hour',
+  // Bash のコマンド出力を Claude がそのまま受け取る上限（文字数）。既定は 30,000 で、超えた分はファイルに
+  // 保存されて Claude には先頭の一部とパスが渡る。MAX_MCP_OUTPUT_TOKENS（下の env）を上げているのと同じ理由で
+  // 上げる。Claude Code は 4,000〜128,000 に丸める（2.1.261+）。
+  bashOutputMaxChars: 100000,
+  // 200K トークンを超える会話を約 54 分放置すると、prompt cache が切れる前に自動で compact する
+  // idle compaction（2.1.299+）を止める。戻ったときに全体を読み直す代わりに、要約で細部を失わない。
+  idleCompaction: false,
+  // auto-compact の閾値を 1M にする（Opus 5.5 では約 967K で compact する）。2.1.334 から、1M のモデル
+  // （Opus 5.5 / Sonnet 5.5 / Haiku 5.5 / Fable）の既定 auto が 400K 付近（約 367K で compact）になった
+  // （公式 docs model-config "Compaction near 400K on a 1M model"）。/autocompact や一度だけ出る
+  // 「Autocompact now defaults to 400k tokens」への答えは ~/.claude/settings.json の modelSettings に保存されるが、
+  // 次に jsonnet から作り直したときに消える。ここで全モデルに指定する。値は各モデルの context window で
+  // 頭打ちになる（200K のモデルは 200K、claudex の gpt-* は CLAUDE_CODE_MAX_CONTEXT_TOKENS の 872K）。
+  autoCompactWindow: 1000000,
+  // Remote Control を各セッションの起動時に自動で繋ぐ。以前は settings.json では読まれず ~/.claude.json に
+  // 書いていた（#488）が、今は user settings のキーとして読まれる（公式 docs remote-control
+  // "Enable Remote Control for all sessions"）。~/.claude.json に残った古い値も読まれる。
+  remoteControlAtStartup: true,
   extraKnownMarketplaces: {
     'tak848-plugins': {
       source: {
@@ -122,7 +136,6 @@ local mcpAllow = [
     // 設定スキーマ上の定義位置に合わせて permissions 配下に置く。
     disableAutoMode: 'disable',
     allow: [
-      'List(*)',
       'Bash(ls *)',
       'Bash(cp *)',
       'Bash(mkdir *)',
@@ -130,9 +143,6 @@ local mcpAllow = [
       'Bash(touch *)',
       'Bash(mktemp *)',
       'Bash(codex exec *)',
-      'Bash(codex-review-exec *)',
-      'Read(.codex-reviews/*)',
-      'Edit(.codex-reviews/*)',
       'Bash(lsof *)',
       'Bash(awk *)',
       'Bash(sed *)',
@@ -146,8 +156,6 @@ local mcpAllow = [
       'Bash(rg *)',
       // Web ページ本文を WebFetch のモデル要約を挟まず clean な Markdown で取得（読み取り専用）
       'Bash(defuddle parse:*)',
-      'Fetch(https://*)',
-      // 'WebFetch(https://*)',
       'Bash(pnpm *)',
       'Bash(make *)',
       'Bash(true)',
@@ -210,32 +218,21 @@ local mcpAllow = [
       // docker composeは都度確認
       // "Bash(docker compose *)",
       'Bash(docker compose ps *)',
-      //   'mcp__puppeteer__puppeteer_screenshot',
-      //   'mcp__puppeteer__puppeteer_navigate',
-      //   'mcp__puppeteer__puppeteer_click',
-      //   'mcp__puppeteer__puppeteer_type',
-      //   'mcp__puppeteer__puppeteer_evaluate',
-      //   'mcp__puppeteer__puppeteer_fill',
-      // 'mcp__playwright__browser_navigate',
-      // 'mcp__playwright__browser_type',
-      // 'mcp__playwright__browser_click',
-      // 'mcp__playwright__browser_wait_for',
-      // 'mcp__playwright__browser_take_screenshot',
-      // 'mcp__playwright__browser_press_key',
-      // 'mcp__playwright__browser_console_messages',
-      // 'mcp__playwright__browser_snapshot',
-      // // ブラウザの終了は、自動で行いはしてもらうが確認を必要とする
-      // //   'mcp__playwright__browser_close',
-      // 'mcp__playwright__browser_tab_list',
-      // 'mcp__playwright__browser_resize',
-
-      // 'mcp__gemini-cli__googleSearch',  // gemini-cli は廃止し agy へ移行
-
       'WebSearch',
+      // Claude Code の docs は code.claude.com、Claude API の docs は platform.claude.com に移った。
+      // docs.anthropic.com は移転前の URL を開いたとき用に残す。
+      'WebFetch(domain:code.claude.com)',
+      'WebFetch(domain:platform.claude.com)',
       'WebFetch(domain:docs.anthropic.com)',
       'WebFetch(domain:docs.devin.ai)',
       'WebFetch(domain:devin.ai)',
       'WebFetch(domain:developers.openai.com)',
+      // Claude Platform（2.1.349 で入った built-in プラグイン。Claude API の docs を検索する、読み取りだけの MCP）。
+      // Codex には無いので、Codex と共用の .chezmoidata/mcp-auto-approve.yaml ではなくここに書く。
+      'mcp__plugin_claude-platform_docs__search_docs',
+      'mcp__plugin_claude-platform_docs__get_doc',
+      'mcp__plugin_claude-platform_docs__get_navigation',
+      'mcp__plugin_claude-platform_docs__get_api_endpoint',
       // MCP のツール（context7 / Devin / AWS Knowledge。GitHub は Codex 用）は .chezmoidata/mcp-auto-approve.yaml から作る。
     ] + mcpAllow,
     deny: permissionRules.permissionsDeny,
@@ -255,33 +252,15 @@ local mcpAllow = [
   // permissions.disableAutoMode 追加後は冗長だが、二重の保険として残す。
   useAutoModeDuringPlan: false,
   model: 'claude-opus-5-5[1m]',
-  // model: 'opus',
 
-  // 無効らしい
-  // toolPermissions: {
-  //   // Puppeteer
-  //   mcp__puppeteer: 'session',
-  //   mcp__puppeteer__puppeteer_navigate: 'allow',
-  //   mcp__puppeteer__puppeteer_screenshot: 'allow',
-  //   mcp__puppeteer__puppeteer_click: 'session',
-  //   mcp__puppeteer__puppeteer_type: 'session',
-  //   mcp__puppeteer__puppeteer_evaluate: 'session',
-
-  //   // Playwright
-  //   mcp__playwright: 'session',
-  //   mcp__playwright__playwright_navigate: 'allow',
-  //   mcp__playwright__playwright_screenshot: 'allow',
-  //   mcp__playwright__playwright_click: 'session',
-  //   mcp__playwright__playwright_fill: 'session',
-  //   mcp__playwright__playwright_select: 'session',
-  //   mcp__playwright__playwright_evaluate: 'session',
-  // },
-
-  // https://docs.anthropic.com/en/docs/claude-code/settings#environment-variables
+  // https://code.claude.com/docs/en/env-vars
   env: {
     USE_BUILTIN_RIPGREP: '1',
     BASH_DEFAULT_TIMEOUT_MS: '600000',
-    DISABLE_AUTOUPDATER: '1',
+    // Claude Code の版は mise（aqua backend）で固定しているので、自動更新に加えて手動の `claude update` /
+    // `claude install` も止める（DISABLE_AUTOUPDATER より強い。`claude plugin install` / `update` は止まらない
+    // ことを、隔離した CLAUDE_CONFIG_DIR で 2.1.353 を使って確かめた）。
+    DISABLE_UPDATES: '1',
     // remote-control の eligibility チェック等がブロックされるため無効化
     // CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     MCP_TIMEOUT: '600000',
@@ -290,9 +269,6 @@ local mcpAllow = [
     // CLAUDE_CODE_AUTO_COMPACT_WINDOW は設定しない（Claude Code の既定に任せる。dot_zshenv.tmpl でコメントアウト）。
     // 戻すときも、claudex（proxy 経由で GPT-6.1 Sol を使う）が context 長に合わせて上書きできるよう、
     // settings.json 側ではなく dot_zshenv.tmpl に置く
-    // adaptive thinking (effortLevel) が有効な場合、以下は不要
-    // MAX_THINKING_TOKENS: '31199',
-    // CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING: '1',  // これを設定すると MAX_THINKING_TOKENS に戻る
 
     // fullscreen rendering のマウスクリック機能（select メニューのクリック選択・click-to-expand 等）
     // を無効化する。ダイアログ表示直後の意図しないクリックで選択肢が勝手に確定する事故を防ぐ。
@@ -304,14 +280,13 @@ local mcpAllow = [
     // ref: https://zenn.dev/m0370/articles/d7e77adebd0ba8
     // DISABLE_TELEMETRY: '1',
     DISABLE_ERROR_REPORTING: '1',
-    DISABLE_NON_ESSENTIAL_MODEL_CALLS: '1',
     CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: '1',
-    // 2.1.217 で subagent に 2 つの上限が入った。
-    // - 同時実行数の上限（既定 20）。既定のまま明示（暴走防止のため上げすぎない）
-    // - subagent からの nested spawn 禁止（既定は深さ 1 相当）。1 段だけネスト委譲を許可する。
-    //   claudex（GPT-6.1 Sol）利用時に subagent が無限に生成されることがあるため深くしない
-    CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS: '20',
-    CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH: '2',
+    // subagent の 2 つの上限。今の Claude Code の既定と同じ値を明示しておき、既定がまた変わっても
+    // 上限が気づかないうちに変わらないようにする。
+    // - 同時実行数。既定は 2.1.349 から 64（メモリ 4GB 以下は 32）で、それ以前は 20
+    // - main の会話の下に何段まで subagent を置けるか。既定は 2.1.219 から 3
+    CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS: '64',
+    CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH: '3',
     // 実験的 Agent Teams は無効化する。teammate（subagent）の permission request が
     // PermissionRequest hook を経由せず端末の手動プロンプトに直行し、ccgate による許可判定が
     // バイパスされる既知バグ（anthropics/claude-code#23983, open）があるため。
@@ -321,40 +296,37 @@ local mcpAllow = [
   // 値は low / medium / high / xhigh のみで、max は effortLevel でも modelSettings でも受け付けない
   // （--effort max / /effort max のセッション単位のみ）。
   // ユーザー設定（~/.claude/settings.json）の top-level effortLevel は、/effort がモデル別になる前の旧形式として
-  // 扱われ、CC のバイナリに埋め込まれた既存モデルの一覧（claude-opus-5 / claude-sonnet-5 / claude-fable-5-1 まで）
-  // と未認識 ID（gpt-* など）にしか効かない。以降に出たモデルは各モデルの既定 effort で起動する
-  // （2.1.280 の "no longer apply to newly released models" の実体。2.1.284 のバイナリで確認）。
+  // 扱われ、Opus 5.5・Sonnet 5.5・Haiku 5.5・Fable 5.2 と、それ以降に出たモデルには反映されない（公式 docs
+  // settings-reference の effortLevel。2.1.280 の "no longer apply to newly released models" の実体）。
+  // 反映されるのはそれより前のモデル（claude-opus-5 / claude-sonnet-5 / claude-fable-5-1 など）と、
+  // 未認識 ID（modelSettings に書いていない gpt-*。claudex の gpt-6.1-sol など）だけ。
   // 新しいモデルは下の modelSettings に明示すること。
   effortLevel: 'xhigh',
   // モデル別の effort（CC 2.1.251+）。上の effortLevel より優先され、/effort もここに書き込む。
   // キーは canonical name で書けば、その alias・日付サフィックス付き・[1m] 付きの ID も同じエントリにマッチする。
   // Fable 5.2 / 5.1 と GPT-6 Astra（claudex / claudeap / gpt-review が使う）は high に下げる。
-  // Fable 5.2（2.1.321 で fable エイリアスの既定になった）は上の一覧より後に出たので effortLevel が効かない。
-  // モデルの既定も high（API docs の models overview）だが、他のモデルと揃えて明示する。
-  // Fable 5.1 は /model claude-fable-5-1 で戻したとき用に残す。
-  // Opus 5.5 / Sonnet 5.5 は上の effortLevel が効かず、モデルの既定の medium で起動していたので xhigh を明示する。
-  // Haiku 4.5 は effort 自体に非対応なので書かない。
+  // Fable 5.2（2.1.321 で fable エイリアスの既定になった）はモデルの既定が medium（公式 docs model-config）なので、
+  // 他のモデルと揃えて high を明示する。Fable 5.1 は /model claude-fable-5-1 で戻したとき用に残す。
+  // Opus 5.5 / Sonnet 5.5 / Haiku 5.5 はモデルの既定が medium で、上の effortLevel が反映されないので xhigh を明示する。
+  // Haiku 5.5 は 2.1.293 から haiku エイリアスの既定で、effort に対応している（Haiku 4.5 は非対応だった）。
+  // 2.1.317 から、main と別のモデルの subagent は session の effort ではなくそのモデルの値を使うので、
+  // model: haiku の subagent にはここの値が使われる。
   // gpt-* のような未認識 ID もキーに書けば primary / subagent の両方で output_config.effort に反映される
   // （捕捉サーバーで確認済み）。ただし未認識 ID には alias 展開が無いので、-fast 別名は別エントリが要る。
   modelSettings: {
     'claude-opus-5-5': { effortLevel: 'xhigh' },
     'claude-sonnet-5-5': { effortLevel: 'xhigh' },
+    'claude-haiku-5-5': { effortLevel: 'xhigh' },
     'claude-fable-5-2': { effortLevel: 'high' },
     'claude-fable-5-1': { effortLevel: 'high' },
     'gpt-6-astra': { effortLevel: 'high' },
     'gpt-6-astra-fast': { effortLevel: 'high' },
   },
-  // alwaysThinkingEnabled は adaptive thinking (effortLevel) により不要
-  // alwaysThinkingEnabled: true,  // https://github.com/anthropics/claude-code/issues/8780
   hooks: {
     PostToolUse: [
       {
-        matcher: 'Write|Edit|MultiEdit',
+        matcher: 'Write|Edit',
         hooks: [
-          // {
-          //   type: 'command',
-          //   command: "jq -r '.tool_input.file_path | select(endswith(\".js\") or endswith(\".ts\") or endswith(\".jsx\") or endswith(\".tsx\"))' | xargs -r npx prettier --write",
-          // },
           {
             type: 'command',
             command: "jq -r '.tool_input.file_path | select(endswith(\".go\"))' | xargs -r gofmt -w",
@@ -395,7 +367,7 @@ local mcpAllow = [
     ],
     PreToolUse: permissionRules.preToolUseHooks + [
       {
-        matcher: 'Write|Edit|MultiEdit',
+        matcher: 'Write|Edit',
         hooks: [
           {
             type: 'command',

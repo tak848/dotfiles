@@ -16,6 +16,5 @@
 {{- $devin := dict "type" "http" "url" "https://mcp.devin.ai/mcp" "headers" (dict "Authorization" "Bearer ${DEVIN_API_KEY}") -}}
 {{- $mcpServers = set $mcpServers "devin" $devin -}}
 {{- $data = set $data "mcpServers" $mcpServers -}}
-{{- /* remote-control を常時有効化 */ -}}
-{{- $data = set $data "remoteControlAtStartup" true -}}
+{{- /* remoteControlAtStartup は dot_claude/settings.jsonnet に移した。ここに残っている古い値は消さない（Claude Code はそれも読む） */ -}}
 {{ $data | toPrettyJson }}

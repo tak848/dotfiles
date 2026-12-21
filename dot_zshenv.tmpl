@@ -29,9 +29,9 @@ export AQUA_ROOT_DIR="${XDG_DATA_HOME}/aquaproj-aqua"
 # MISE_GLOBAL_CONFIG_FILE は設定しない。設定するとグローバルの設定がそのファイル 1 つだけになり、
 # macOS で配る conf.d/macos.toml（mise bootstrap の宣言）が読まれない
 
-# Claude Code auto updater を無効化
-export CLAUDE_CODE_AUTO_UPDATE=false
-export DISABLE_AUTOUPDATER=1
+# Claude Code の版は mise で固定しているので、自動更新も手動の claude update / claude install も止める
+# （settings.jsonnet の env にも同じものがある）
+export DISABLE_UPDATES=1
 
 # cmux の Claude wrapper が hook から呼ぶ cmux を shim（~/.local/bin/cmux-hook-cli）に向ける。
 # shim は Feed の PermissionRequest hook（最大 120 秒待ち、ccgate の判定の反映を止める）だけ即答し、
@@ -42,6 +42,7 @@ if [[ -n "${CMUX_BUNDLED_CLI_PATH:-}" && "$CMUX_BUNDLED_CLI_PATH" != "$HOME/.loc
     export CMUX_BUNDLED_CLI_PATH="$HOME/.local/bin/cmux-hook-cli"
 fi
 
-# auto-compact の閾値は設定せず、Claude Code の既定に任せる。早めに compaction させたいときはコメントを外す
-# （model context より小さい値なら、素の Claude（Opus 5.5[1m]）でも claudex（gpt-6.1-sol の 872K）でも閾値として効く）
+# auto-compact の閾値は settings.jsonnet の autoCompactWindow（1M。各モデルの context window で頭打ち）で決める。
+# この変数は settings より優先されるので、早めに compaction させたいときだけコメントを外す
+# （素の Claude と claudex の両方の閾値がこの値になる）
 # export CLAUDE_CODE_AUTO_COMPACT_WINDOW=750000

@@ -238,7 +238,13 @@ func Hyperlinks(env Env) bool {
 	case "1", "true", "on", "yes":
 		return true
 	}
-	if env("FORCE_HYPERLINK") != "" {
+	// Claude Code は 2.1.314 から FORCE_HYPERLINK の false / no / off を off と読む（それまでは空でなければ on）。
+	// CC_STATUSLINE_HYPERLINKS と揃えて 0 も off として扱う。
+	switch strings.ToLower(env("FORCE_HYPERLINK")) {
+	case "":
+	case "0", "false", "off", "no":
+		return false
+	default:
 		return true
 	}
 	if env("NO_COLOR") != "" {
