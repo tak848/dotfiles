@@ -15,3 +15,10 @@
   コマンドとして 45 のスクリプトがビルドしていたバイナリを消す。
 */}}
 .claude/bin/cc-subagent-statusline
+{{- /*
+  Codex CLI を codex exec で呼ぶレビュー用の agent と skill、そのラッパーを使わなくなったので消した。
+  レビューは GPT-6 Astra で動く gpt-review agent（dot_claude/agents/gpt-review.md）で行う。
+*/}}
+.claude/agents/codex-review.md
+.claude/skills/codex-review-cycle
+.local/bin/codex-review-exec

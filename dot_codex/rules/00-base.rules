@@ -284,7 +284,6 @@ prefix_rule(pattern=["date"], decision="allow")
 
 # codex 連携
 prefix_rule(pattern=["codex", "exec"], decision="allow")
-prefix_rule(pattern=["codex-review-exec"], decision="allow")
 
 # pnpm（dlx / exec / --dir / -C は上の forbidden が優先）
 prefix_rule(pattern=["pnpm"], decision="allow")
