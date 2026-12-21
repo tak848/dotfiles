@@ -6,7 +6,7 @@ paths:
 
 # 途中の text の要約検出（cc-narration-check）
 
-`go/cmd/cc-narration-check` は PostToolBatch hook。Opus 5.5 / Sonnet 5.5 / Fable 5 / Fable 5.1 など（Opus 5 でも観測）では、tool の結果を受けた後、次の tool を呼ぶ前に書いた text がサーバー側で要約され、thinking ブロックに置き換わる（[anthropics/claude-code#74558](https://github.com/anthropics/claude-code/issues/74558)、公式 docs [Progress updates between tool calls](https://platform.claude.com/docs/en/build-with-claude/thinking#progress-updates)）。原文は画面にも transcript にも残らないが、モデル側の context には残るので、モデルは伝えたつもりでいる。この hook はそれを検出し、`additionalContext` で「読む必要のある内容ならターン最後の text で書き直せ」と伝える。
+`go/cmd/cc-narration-check` は PostToolBatch hook。Opus 5.6 / Sonnet 5.6 / Opus 5.5 / Sonnet 5.5 / Fable 5 / Fable 5.1 など（Opus 5 でも観測）では、tool の結果を受けた後、次の tool を呼ぶ前に書いた text がサーバー側で要約され、thinking ブロックに置き換わる（[anthropics/claude-code#74558](https://github.com/anthropics/claude-code/issues/74558)、公式 docs [Progress updates between tool calls](https://platform.claude.com/docs/en/build-with-claude/thinking#progress-updates)）。原文は画面にも transcript にも残らないが、モデル側の context には残るので、モデルは伝えたつもりでいる。この hook はそれを検出し、`additionalContext` で「読む必要のある内容ならターン最後の text で書き直せ」と伝える。
 
 - 要約されたブロックは、signature を base64 デコードした先頭付近に `narration` という種別が入る（通常の推論は `thinking`）。形（thinking が 2 つ並ぶ等）で推測するより誤検知が無い。この判別方法は [#74558 の aultra 氏のコメント](https://github.com/anthropics/claude-code/issues/74558#issuecomment-5388846744) による。手元の transcript でも Opus 5.5 の要約ブロックがこの種別を持つことを確認した
 - 対象は batch の `tool_use_id` を含む assistant メッセージだけ。状態ファイルを持たずに 1 回だけ伝えられる。transcript は非同期に書かれるので、該当メッセージがまだ書かれていなければ何も出さない（取りこぼしは許容する）。transcript は末尾 16 MB だけを読む

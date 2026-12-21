@@ -8,7 +8,7 @@ const ROW: RowInput = {
   status: 'running',
   description: 'Find the config loader',
   label: 'Reading settings.jsonnet',
-  model: 'claude-sonnet-5-5',
+  model: 'claude-sonnet-5-6',
   effort: 'high',
   contextWindowSize: 1_000_000,
   tokenCount: 250_000,
@@ -23,6 +23,7 @@ test('a model id is shortened to its family, and an unknown one kept', () => {
   const cases: [string | undefined, string][] = [
     ['claude-opus-5', 'opus'],
     ['claude-opus-5-5', 'opus'],
+    ['claude-opus-5-6', 'opus'],
     ['claude-sonnet-4-5-20250929', 'sonnet'],
     ['claude-haiku-4-5-20251001', 'haiku'],
     ['claude-3-5-haiku-20241022', 'haiku'],
@@ -41,7 +42,7 @@ test('values that have not arrived keep their place', () => {
 })
 
 test('without its own effort, the effort its last request sent is shown', () => {
-  const row = { ...ROW, effort: undefined, lastRequest: { at: 0, model: 'claude-sonnet-5-5', effort: 'medium' as const } }
+  const row = { ...ROW, effort: undefined, lastRequest: { at: 0, model: 'claude-sonnet-5-6', effort: 'medium' as const } }
   expect(strip(renderBody(row))).toMatch(/^sonnet·medium /)
   expect(strip(renderBody({ ...ROW, effort: undefined }))).toMatch(/^sonnet █/)
 })

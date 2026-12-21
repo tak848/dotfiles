@@ -21,7 +21,7 @@ func line(t *testing.T, id string, blocks ...map[string]any) string {
 	t.Helper()
 	data, err := json.Marshal(map[string]any{
 		"type":    "assistant",
-		"message": map[string]any{"id": id, "model": "claude-opus-5-5", "content": blocks},
+		"message": map[string]any{"id": id, "model": "claude-opus-5-6", "content": blocks},
 	})
 	if err != nil {
 		t.Fatal(err)
