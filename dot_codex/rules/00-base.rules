@@ -188,6 +188,31 @@ prefix_rule(
     justification="bunx は registry から package を一時取得して実行できるため禁止です。必要な CLI は依存に宣言し、package.json の script として pnpm run <script> または pnpm <script> で実行してください。",
 )
 
+# skills.sh の CLI（npm の skills / add-skill）は禁止。理由は dot_claude/permission-rules.libsonnet の skillsShReason。
+# npx / pnpm dlx / bunx などでの起動は上のルールで止まるので、直接の起動と pnpm <bin> を止める
+prefix_rule(
+    pattern=[["skills", "add-skill"]],
+    decision="forbidden",
+    justification="skills.sh とその CLI（npm の skills / add-skill）は禁止です。悪意ある skill が大量に登録され、人気順や Safe の表示も信用できません。別の経路で同じ skill を入れることもしないでください。skill が必要なら、入手元のリポジトリをユーザーに示して判断を仰いでください。",
+    match=[
+        "skills add vercel-labs/agent-skills",
+        "add-skill vercel-labs/agent-skills",
+    ],
+)
+
+prefix_rule(
+    pattern=["pnpm", ["skills", "add-skill"]],
+    decision="forbidden",
+    justification="skills.sh とその CLI（npm の skills / add-skill）は禁止です。悪意ある skill が大量に登録され、人気順や Safe の表示も信用できません。別の経路で同じ skill を入れることもしないでください。skill が必要なら、入手元のリポジトリをユーザーに示して判断を仰いでください。",
+    match=[
+        "pnpm skills find react",
+    ],
+    not_match=[
+        "pnpm run skills",
+        "pnpm install",
+    ],
+)
+
 # pnpm --dir は禁止、--filter を使え
 prefix_rule(
     pattern=["pnpm", "--dir"],
