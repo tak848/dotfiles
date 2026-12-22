@@ -18,6 +18,12 @@ local preToolResponse(reason) = {
 
 local worktreeReason = 'worktree は git worktree コマンドではなく、EnterWorktree か subagent の isolation: worktree で作ってください（.worktreeinclude のコピーと後片付けが効きます）。ユーザーが作った worktree は消したり動かしたりしないでください。一覧（git worktree list）は使えます。';
 
+// skills.sh は agent skill の一覧サイトで、順位は匿名のテレメトリによる install 数で決まる。2026-12 に、エージェントに
+// Windows の infostealer を実行させる攻撃の skill が約 9,100 件（うちコードを確認できたのは 4,164 件）見つかり、
+// Trending / Hot の上位を占めていた。サイトの監査で Safe と出るものもあったので、選んで使うのではなく丸ごと止める。
+// ref: https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/
+local skillsShReason = 'skills.sh とその CLI（npm の skills / add-skill）は禁止です。悪意ある skill が大量に登録され、人気順や Safe の表示も信用できません。別の経路で同じ skill を入れることもしないでください。skill が必要なら、入手元のリポジトリをユーザーに示して判断を仰いでください。';
+
 local rules = [
   // 今のリポジトリで不要な -C を付けるのを止めるためのもの（#400）。理由を返さないと、別のリポジトリで
   // 読むだけの git まで黙って止められ、リポジトリをまたぐ作業そのものが禁止されていると読み違える。
@@ -123,6 +129,34 @@ local rules = [
     spec: 'Bash(bunx*)',
     reason: 'bunx は registry から package を一時取得して実行できるため禁止です。必要な CLI は依存に宣言し、package.json の script として pnpm run <script> または pnpm <script> で実行してください。',
   },
+] + [
+  // skills CLI の bin は skills と add-skill の 2 つ。npx / pnpm dlx / bunx などでの起動は上のルールで止まるので、
+  // ここでは入れた後の直接の起動と、pnpm exec を省いた pnpm <bin> を止める。
+  {
+    matcher: 'Bash',
+    spec: 'Bash(%s *)' % command,
+    reason: skillsShReason,
+  }
+  for command in ['skills', 'add-skill', 'pnpm skills', 'pnpm add-skill']
+] + [
+  // settings.jsonnet で自動許可している取得コマンド。*skills.sh* とだけ書くと sync-skills.sh のような
+  // スクリプトの取得まで止まるので、ホスト名として現れる形（//skills.sh と skills.sh/）に絞る。
+  {
+    matcher: 'Bash',
+    spec: 'Bash(%s %s)' % [command, url],
+    reason: skillsShReason,
+  }
+  for command in ['curl', 'wget', 'defuddle parse']
+  for url in ['*//skills.sh*', '*skills.sh/*']
+] + [
+  // domain:skills.sh はサブドメインに当たらない（公式 docs の permissions "WebFetch"）
+  {
+    matcher: 'WebFetch',
+    spec: 'WebFetch(domain:%s)' % domain,
+    reason: skillsShReason,
+  }
+  for domain in ['skills.sh', '*.skills.sh']
+] + [
   {
     matcher: 'Bash',
     spec: 'Bash(pip *)',
