@@ -25,8 +25,8 @@ import (
 
 // renovate: datasource=github-tags depName=nanaism/yomiyasu
 const (
-	upstreamVersion  = "v3.6.0"
-	upstreamRevision = "d0cb703cbca12320bbd800bd7a3ec3fd35a03288"
+	upstreamVersion  = "v3.6.1"
+	upstreamRevision = "c39bffbcac7461f8d93c4f7c0c379d691ad947bc"
 )
 
 const (
