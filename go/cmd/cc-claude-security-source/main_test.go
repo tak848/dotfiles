@@ -18,6 +18,7 @@ import (
 
 func TestPrepareReuseAndBinaryChange(t *testing.T) {
 	source := fixture(t)
+	original := read(t, filepath.Join(source, "hooks/hooks.sh"))
 	cache := filepath.Join(t.TempDir(), "cache with spaces")
 	calls := 0
 	fetcher := func(context.Context, string) (string, error) { calls++; return source, nil }
@@ -45,7 +46,7 @@ func TestPrepareReuseAndBinaryChange(t *testing.T) {
 	if err := validateCache(first, "revision-binary-one"); err != nil {
 		t.Fatal(err)
 	}
-	if got := read(t, filepath.Join(source, "hooks/hooks.sh")); got != "#!/bin/sh\nexit 88\n" {
+	if got := read(t, filepath.Join(source, "hooks/hooks.sh")); got != original {
 		t.Fatal("元データを書き換えました")
 	}
 }
