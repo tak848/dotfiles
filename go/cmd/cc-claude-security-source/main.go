@@ -20,8 +20,8 @@ const (
 	upstreamURL = "https://github.com/anthropics/claude-plugins-official.git"
 	// Renovate が plugins/claude-security を変えた commit で書き換える（.github/renovate.json5 の custom datasource）。
 	// version はその commit の committer の日時（年.月日.時分秒、UTC）。
-	// renovate: datasource=custom.claude-security depName=claude-security version=2026.1016.024021
-	upstreamRevision = "ea10b213686c90bb1984b2016937310e05336cf3"
+	// renovate: datasource=custom.claude-security depName=claude-security version=2026.1125.214441
+	upstreamRevision = "795e7de78ce245afe553d299be32b3eac3e741f0"
 	upstreamPath     = "plugins/claude-security"
 	stampName        = ".dotfiles-source.json"
 )
