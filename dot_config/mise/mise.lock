@@ -5023,37 +5023,37 @@ checksum = "sha256:cde9dc31e5f0807b1190b852f6c3a82856d2fdbc439637440dc4883c8a598
 url = "https://cache.agilebits.com/dist/1P/op2/pkg/v2.44.0/op_windows_amd64_v2.44.0.zip"
 
 [[tools."http:opencode"]]
-version = "2.6.6"
+version = "2.7.0"
 backend = "http:opencode"
-specifiers = ["2.6.6"]
+specifiers = ["2.7.0"]
 
 [tools."http:opencode"."platforms.linux-arm64"]
-checksum = "sha256:503b9673ef2d38ff0ac9253388b9eb51a239d7d11af2fc8388d9872e0a67bba2"
-url = "https://opencode.ai/files/bin/2.6.6/opencode-linux-arm64.tar.gz"
+checksum = "sha256:15ed34ebf68256a86b808ccbd99d32e9ab654186487c06d8199acb662edb498a"
+url = "https://opencode.ai/files/bin/2.7.0/opencode-linux-arm64.tar.gz"
 
 [tools."http:opencode"."platforms.linux-arm64-musl"]
-checksum = "sha256:503b9673ef2d38ff0ac9253388b9eb51a239d7d11af2fc8388d9872e0a67bba2"
-url = "https://opencode.ai/files/bin/2.6.6/opencode-linux-arm64.tar.gz"
+checksum = "sha256:15ed34ebf68256a86b808ccbd99d32e9ab654186487c06d8199acb662edb498a"
+url = "https://opencode.ai/files/bin/2.7.0/opencode-linux-arm64.tar.gz"
 
 [tools."http:opencode"."platforms.linux-x64"]
-checksum = "sha256:66c939505a2f03124afbe472501be419ab12c41458563ae09932c8bc6aa5072e"
-url = "https://opencode.ai/files/bin/2.6.6/opencode-linux-x64.tar.gz"
+checksum = "sha256:da3079ad0a80fa2c4c751ac5a14e1d6f7877f2529cbc417a039fe563e7171c60"
+url = "https://opencode.ai/files/bin/2.7.0/opencode-linux-x64.tar.gz"
 
 [tools."http:opencode"."platforms.linux-x64-musl"]
-checksum = "sha256:66c939505a2f03124afbe472501be419ab12c41458563ae09932c8bc6aa5072e"
-url = "https://opencode.ai/files/bin/2.6.6/opencode-linux-x64.tar.gz"
+checksum = "sha256:da3079ad0a80fa2c4c751ac5a14e1d6f7877f2529cbc417a039fe563e7171c60"
+url = "https://opencode.ai/files/bin/2.7.0/opencode-linux-x64.tar.gz"
 
 [tools."http:opencode"."platforms.macos-arm64"]
-checksum = "sha256:bb743972e90a818371c432e7076646b7fb2872b94c8b3ebd31717de4c636253d"
-url = "https://opencode.ai/files/bin/2.6.6/opencode-darwin-arm64.zip"
+checksum = "sha256:241b846a3008c6b5ca091f50d9cedcfcebd21b298d51e9b83c451bb2821a055c"
+url = "https://opencode.ai/files/bin/2.7.0/opencode-darwin-arm64.zip"
 
 [tools."http:opencode"."platforms.macos-x64"]
-checksum = "sha256:2a428599e550cfd22b70a761c16d06b83f3e77f60ff6e136457e9bff33131caa"
-url = "https://opencode.ai/files/bin/2.6.6/opencode-darwin-x64.zip"
+checksum = "sha256:d6de7ff9c2d230d1db7b0ef7be6b94c586c6bf88c719b9b2c35be849b8781061"
+url = "https://opencode.ai/files/bin/2.7.0/opencode-darwin-x64.zip"
 
 [tools."http:opencode"."platforms.windows-x64"]
-checksum = "sha256:27c459b7507a9d1c9177130113ddfc030dd2002a6377492a619eb0d8719bed02"
-url = "https://opencode.ai/files/bin/2.6.6/opencode-windows-x64.zip"
+checksum = "sha256:f4c6984bf4c2a1992ddaba521ffb6d2010928257b625a73c503f7f793c0dd7fa"
+url = "https://opencode.ai/files/bin/2.7.0/opencode-windows-x64.zip"
 
 [[tools.node]]
 version = "26.15.0"
