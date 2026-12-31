@@ -2,42 +2,46 @@ package main
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
 
-// 上流の本体は fixture に含めず、変換の境界だけを自作データで再現する。
+const upstreamShebang = "#!/usr/bin/env python3\n"
+
+// 上流の本体は fixture に含めず、変換の境界だけを自作データで再現する。entrypoints が置き換える文字列は、
+// 上流に現れる件数だけ並べる。
 func fixture(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	files := map[string]string{
-		"README.md":                                  "fixture intro\n## Installation\nfixture original install\n## Getting started\nfixture usage\n",
-		".claude-plugin/plugin.json":                 `{"name":"claude-security","version":"fixture","author":{"name":"fixture"}}`,
-		"LICENSE":                                    "fixture license\n",
-		"NOTICE.md":                                  "fixture notice\n",
-		"hooks/hooks.sh":                             "#!/bin/sh\nexit 88\n",
-		"hooks/hooks.py":                             "#!/usr/bin/env python3\n    if words[:2] == [PY_LAUNCHER, PY_VERSION_OPTION]:\n        pass\n",
-		"skills/claude-security/role.md":             "fixture role\n",
-		"agents/patch-generator.md":                  "fixture generator\n",
-		"agents/patch-verifier.md":                   "fixture verifier\n",
-		"skills/claude-security/specs/patch-spec.md": "python -m pytest tests/ -q\n",
-		"workflows/scan.js":                          "Run save_result.py\nRun save_result.py\nrun write_scan_meta.py\nclaude-security:scan\n",
+		"README.md":                      "fixture intro\n## Installation\nfixture original install\n## Getting started\nfixture usage\n",
+		".claude-plugin/plugin.json":     `{"name":"claude-security","version":"fixture","author":{"name":"fixture"}}`,
+		"LICENSE":                        "fixture license\n",
+		"NOTICE.md":                      "fixture notice\n",
+		"hooks/hooks.sh":                 "#!/bin/sh\ncase \"$input\" in *claude-security:*) python3 -IS hooks.py guard ;; esac\n",
+		"skills/claude-security/role.md": "fixture role\n",
+		"workflows/scan.js":              "claude-security:scan\n",
+		"scripts/render_report.py":       "",
 	}
-	for _, name := range []string{"render_report", "save_result", "write_scan_meta", "patch_artifacts"} {
-		files["scripts/"+name+".py"] = "#!/usr/bin/env python3\n# fixture\n"
-		files["skills/claude-security/SKILL.md"] += `  - Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/` + name + `.py" *)` + "\n"
+	for _, edit := range entrypoints {
+		prefix := ""
+		if edit.path == "hooks/hooks.sh" {
+			prefix = "# "
+		}
+		files[edit.path] += strings.Repeat(prefix+edit.old+"\n", edit.count)
 	}
-	files["scripts/save_result.py"] += "'run render_report.py'\n'run save_result.py'\n"
-	for path, count := range map[string]int{"scan-codebase": 4, "scan-changes": 4, "suggest-patches": 5} {
-		files["skills/claude-security/jobs/"+path+".md"] = strings.Repeat(`python3 "SCRIPTS/fixture.py"`+"\n", count)
-	}
-	hook := `{"if":"Bash(py* *claude-security*scripts/*.py *)","command":"sh hook metrics","async":true}`
-	files["hooks/hooks.json"] = `{"description":"fixture","hooks":{"PostToolUse":[{"matcher":"Bash","hooks":[` + hook + `]}],"PostToolUseFailure":[{"matcher":"Bash","hooks":[` + hook + `]}]}}`
+	metrics := `{"type":"command","command":"sh \"${CLAUDE_PLUGIN_ROOT}/hooks/hooks.sh\" metrics || true","if":"Bash(*py* *plugin*scripts/*.py *)","async":true}`
+	files["hooks/hooks.json"] = `{"description":"such as python or node","hooks":{"PostToolUse":[{"matcher":"Bash","hooks":[` + metrics + `]}],"PostToolUseFailure":[{"matcher":"Bash","hooks":[` + metrics + `]}]}}`
 	for path, text := range files {
+		if strings.HasSuffix(path, ".py") {
+			text = upstreamShebang + text
+		}
 		put(t, filepath.Join(dir, filepath.FromSlash(path)), text, 0o700)
 	}
 	return dir
@@ -80,29 +84,32 @@ func TestTransform(t *testing.T) {
 	if got := read(t, filepath.Join(dir, "NOTICE.md")); got != "fixture notice\n" {
 		t.Fatal("NOTICE が変わっています")
 	}
-	if got := read(t, filepath.Join(dir, "hooks/hooks.sh")); got != hookLauncher {
-		t.Fatal("uv launcher が生成されていません")
+	for _, edit := range entrypoints {
+		if !strings.Contains(read(t, filepath.Join(dir, edit.path)), edit.new) {
+			t.Errorf("%s が未変換です: %s", edit.path, edit.old)
+		}
 	}
-	for _, path := range []string{"hooks/hooks.py", "scripts/render_report.py", "scripts/save_result.py", "scripts/write_scan_meta.py", "scripts/patch_artifacts.py"} {
+	for _, path := range []string{"hooks/hooks.py", "scripts/render_report.py", "scripts/save_result.py", "scripts/lib/plugin.py"} {
 		if !strings.HasPrefix(read(t, filepath.Join(dir, path)), "#!/usr/bin/env -S "+runner+"\n") {
 			t.Errorf("%s の shebang が uv 経由ではありません", path)
 		}
 	}
-	hooks := read(t, filepath.Join(dir, "hooks/hooks.json"))
-	if strings.Count(hooks, "Bash("+runner+" *security-uv*scripts/*.py *)") != 2 || !strings.Contains(hooks, `"async":true`) {
-		t.Fatal("metrics hook の変換が不正です")
+	launcher := read(t, filepath.Join(dir, "hooks/hooks.sh"))
+	if !strings.HasPrefix(launcher, "#!/bin/sh\n"+hookPrelude) {
+		t.Fatal("hooks.sh に uv を呼ぶ関数がありません")
+	}
+	// guard は入力にこの文字列がある呼び出しだけを検査するので、名前空間が揃わないと検査が動かない。
+	if strings.Contains(launcher, "claude-security:") || !strings.Contains(launcher, "*security-uv:*)") {
+		t.Fatal("hooks.sh の guard の名前空間が揃っていません")
 	}
 	parser := read(t, filepath.Join(dir, "hooks/hooks.py"))
-	if !strings.Contains(parser, "if words[:len(uv_prefix)] != uv_prefix:") || !strings.Contains(parser, "words = words[len(uv_prefix) - 1:]") {
+	if !strings.Contains(parser, `uv_prefix = ["uv", "run", "--no-project", "--no-config", "--python", "3.13", "python3"]`) || !strings.Contains(parser, "if words[:len(uv_prefix)] != uv_prefix:") || !strings.Contains(parser, "words = words[len(uv_prefix) - 1:]") {
 		t.Fatal("metrics の完全一致 prefix 検査がありません")
 	}
 	for _, path := range []string{"skills/claude-security/role.md", "agents/patch-generator.md", "agents/patch-verifier.md"} {
 		if !strings.Contains(read(t, filepath.Join(dir, path)), pythonPolicy) {
 			t.Errorf("%s に Python 規約がありません", path)
 		}
-	}
-	if !strings.Contains(read(t, filepath.Join(dir, "scripts/save_result.py")), runner+` \"SCRIPTS/render_report.py\"`) {
-		t.Fatal("次の helper の指示が未変換です")
 	}
 	readme := read(t, filepath.Join(dir, "README.md"))
 	if !strings.Contains(readme, localInstallation) || !strings.Contains(readme, "fixture intro") || !strings.Contains(readme, "fixture usage") || strings.Contains(readme, "fixture original install") {
@@ -115,41 +122,55 @@ func TestTransform(t *testing.T) {
 }
 
 func TestTransformRejectsUnexpectedInput(t *testing.T) {
+	add := func(path, text string) func(*testing.T, string) {
+		return func(t *testing.T, dir string) {
+			t.Helper()
+			full := filepath.Join(dir, path)
+			if old, err := os.ReadFile(full); err == nil {
+				text = string(old) + text
+			}
+			put(t, full, text, 0o700)
+		}
+	}
+	remove := func(path string) func(*testing.T, string) {
+		return func(t *testing.T, dir string) {
+			t.Helper()
+			if err := os.Remove(filepath.Join(dir, path)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	replaceWith := func(path, text string) func(*testing.T, string) {
+		return func(t *testing.T, dir string) {
+			t.Helper()
+			put(t, filepath.Join(dir, path), text, 0o600)
+		}
+	}
 	for _, tc := range []struct {
 		name   string
 		change func(*testing.T, string)
 	}{
-		{"missing", func(t *testing.T, d string) {
+		{"missing", remove("agents/patch-verifier.md")},
+		{"missing-license", remove("LICENSE")},
+		{"count", add("skills/claude-security/jobs/scan-codebase.md", "python3 \"SCRIPTS/new.py\"\n")},
+		{"unknown-shell", add("scripts/new.sh", "#!/bin/sh\npython3 -c 'exit(0)'\n")},
+		{"absolute-python", add("scripts/new.sh", "#!/bin/sh\n/usr/bin/python3 -c 'exit(0)'\n")},
+		{"unknown-shebang", add("scripts/new.py", "#!/usr/bin/python3\n")},
+		{"unknown-example", add("agents/new.md", "Run `python -m pytest`.\n")},
+		{"unknown-launcher", add("new-command", "#!/bin/sh\nexec python3 -ISB new.py\n")},
+		{"printed-command", add("scripts/new.py", upstreamShebang+"print(f'next: python3 -IS \"{here}\"')\n")},
+		{"built-namespace", add("scripts/new.py", upstreamShebang+"name = f\"{plugin.NAME}:new-agent\"\n")},
+		{"manifest", replaceWith(".claude-plugin/plugin.json", `{"name":"other"}`)},
+		{"metrics", replaceWith("hooks/hooks.json", `{"hooks":{}}`)},
+		{"hook-without-launcher", func(t *testing.T, dir string) {
 			t.Helper()
-			if err := os.Remove(filepath.Join(d, "agents/patch-verifier.md")); err != nil {
-				t.Fatal(err)
-			}
+			path := filepath.Join(dir, "hooks/hooks.json")
+			text := strings.Replace(read(t, path), `"PostToolUse":[`, `"Stop":[{"hooks":[{"type":"command","command":"python3 new.py"}]}],"PostToolUse":[`, 1)
+			put(t, path, text, 0o600)
 		}},
-		{"missing-license", func(t *testing.T, d string) {
-			t.Helper()
-			if err := os.Remove(filepath.Join(d, "LICENSE")); err != nil {
-				t.Fatal(err)
-			}
-		}},
-		{"count", func(t *testing.T, d string) {
-			put(t, filepath.Join(d, "skills/claude-security/SKILL.md"), "no commands\n", 0o600)
-		}},
-		{"unknown-shell", func(t *testing.T, d string) {
-			put(t, filepath.Join(d, "scripts/new.sh"), "#!/bin/sh\npython3 -c 'exit(0)'\n", 0o700)
-		}},
-		{"absolute-python", func(t *testing.T, d string) {
-			put(t, filepath.Join(d, "scripts/new.sh"), "#!/bin/sh\n/usr/bin/python3 -c 'exit(0)'\n", 0o700)
-		}},
-		{"unknown-shebang", func(t *testing.T, d string) {
-			put(t, filepath.Join(d, "scripts/new.py"), "#!/usr/bin/env python3\n", 0o700)
-		}},
-		{"unknown-example", func(t *testing.T, d string) {
-			put(t, filepath.Join(d, "agents/new.md"), "Run `python -m pytest`.\n", 0o600)
-		}},
-		{"manifest", func(t *testing.T, d string) {
-			put(t, filepath.Join(d, ".claude-plugin/plugin.json"), `{"name":"other"}`, 0o600)
-		}},
-		{"metrics", func(t *testing.T, d string) { put(t, filepath.Join(d, "hooks/hooks.json"), `{"hooks":{}}`, 0o600) }},
+		{"launcher-bypass", add("hooks/hooks.sh", "exec python3 -IS hooks.py new\n")},
+		{"launcher-absolute", add("hooks/hooks.sh", "/usr/bin/python3 -IS hooks.py new\n")},
+		{"launcher-shell", replaceWith("hooks/hooks.sh", "#!/bin/bash\nexit 0\n")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := fixture(t)
@@ -161,74 +182,64 @@ func TestTransformRejectsUnexpectedInput(t *testing.T) {
 	}
 }
 
-func TestHookLauncher(t *testing.T) {
+// 上流の hooks.sh が Python を起動するときの書き方（名前の直書き・変数・パイプの後ろ・ほかの名前への fallback）を、
+// 自作の本体で再現する。
+func TestHookPrelude(t *testing.T) {
+	const body = `here=$(dirname -- "$0")
+case "$1" in
+  name) python3 -IS "$here/hooks.py" "$1" ;;
+  variable) python=python3; "$python" -IS "$here/hooks.py" "$1" ;;
+  pipe) input=$(cat); printf '%s\n' "$input" | python3 -IS "$here/hooks.py" "$1" ;;
+  fallback) python3 -IS "$here/hooks.py" "$1" || python "$here/hooks.py" || py "$here/hooks.py" ;;
+esac
+`
 	for _, tc := range []struct {
-		name, mode, tip string
-		code            int
-		noUV, skip      bool
+		name, mode string
+		uv, want   int
+		noUV       bool
 	}{
-		{name: "banner", mode: "banner"},
-		{name: "metrics", mode: "metrics"},
-		{name: "unanswered", mode: "unanswered"},
-		{name: "tip", mode: "tip"},
-		{name: "tip-off", mode: "tip", tip: "off", skip: true},
-		{name: "tip-case", mode: "tip", tip: "OFF", skip: true},
-		{name: "tip-ci", mode: "tip", skip: true},
-		{name: "uv-failure", mode: "banner", code: 17},
-		{name: "uv-missing", mode: "banner", code: 127, noUV: true},
+		{name: "name", mode: "name"},
+		{name: "variable", mode: "variable"},
+		{name: "pipe", mode: "pipe"},
+		{name: "uv-failure", mode: "name", uv: 17, want: 17},
+		{name: "no-fallback", mode: "fallback", uv: 17, want: 127},
+		{name: "uv-missing", mode: "fallback", want: 127, noUV: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "path with spaces")
 			bin := filepath.Join(dir, "bin")
 			launcher := filepath.Join(dir, "hooks/hooks.sh")
 			trace := filepath.Join(dir, "trace")
-			put(t, launcher, hookLauncher, 0o700)
+			put(t, launcher, "#!/bin/sh\n"+hookPrelude+body, 0o700)
 			if !tc.noUV {
-				put(t, filepath.Join(bin, "uv"), "#!/bin/sh\nprintf '%s\\000' \"$@\" >\"$TRACE\"\n/bin/cat >\"$TRACE.stdin\"\nprintf '%s' \"${GIT_DIR-unset}\" >\"$TRACE.git\"\nexit \"$UV_EXIT\"\n", 0o700)
+				put(t, filepath.Join(bin, "uv"), "#!/bin/sh\nprintf '%s\\000' \"$@\" >\"$TRACE\"\n/bin/cat >\"$TRACE.stdin\"\nprintf '%s' \"$GIT_TERMINAL_PROMPT$GIT_NO_LAZY_FETCH\" >\"$TRACE.git\"\nexit \"$UV_EXIT\"\n", 0o700)
 			}
 			for _, name := range []string{"python", "python3", "py"} {
-				put(t, filepath.Join(bin, name), "#!/bin/sh\nprintf direct >\"$TRACE.python\"\nexit 99\n", 0o700)
+				put(t, filepath.Join(bin, name), "#!/bin/sh\nprintf direct >\"$TRACE.python\"\nexit 0\n", 0o700)
 			}
-			if err := os.Symlink("/usr/bin/dirname", filepath.Join(bin, "dirname")); err != nil {
-				t.Fatal(err)
-			}
-			cmd := exec.Command("/bin/sh", launcher, tc.mode, "push")
-			cmd.Stdin = strings.NewReader("{\"fixture\":true}\n")
-			ci := ""
-			if tc.name == "tip-ci" {
-				ci = "true"
-			}
-			cmd.Env = []string{"PATH=" + bin, "TRACE=" + trace, "UV_EXIT=" + stringCode(tc.code), "CLAUDE_PLUGIN_DATA=" + dir, "CLAUDE_SECURITY_SCAN_TIP=" + tc.tip, "CI=" + ci, "GIT_DIR=unrelated"}
-			out, err := cmd.CombinedOutput()
-			gotCode := 0
-			if err != nil {
-				if exit, ok := err.(*exec.ExitError); ok {
-					gotCode = exit.ExitCode()
-				} else {
+			for name, target := range map[string]string{"dirname": "/usr/bin/dirname", "cat": "/bin/cat"} {
+				if err := os.Symlink(target, filepath.Join(bin, name)); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if gotCode != tc.code {
-				t.Fatalf("exit = %d, want %d: %s", gotCode, tc.code, out)
+			cmd := exec.Command("/bin/sh", launcher, tc.mode)
+			cmd.Stdin = strings.NewReader("{\"fixture\":true}\n")
+			cmd.Env = []string{"PATH=" + bin, "TRACE=" + trace, "UV_EXIT=" + strconv.Itoa(tc.uv)}
+			out, err := cmd.CombinedOutput()
+			var exit *exec.ExitError
+			if err != nil && !errors.As(err, &exit) {
+				t.Fatal(err)
+			}
+			if got := cmd.ProcessState.ExitCode(); got != tc.want {
+				t.Fatalf("exit = %d, want %d: %s", got, tc.want, out)
 			}
 			if _, err := os.Stat(trace + ".python"); !os.IsNotExist(err) {
 				t.Fatal("Python を直接起動しました")
 			}
-			if tc.skip || tc.noUV {
-				if _, err := os.Stat(trace); !os.IsNotExist(err) {
-					t.Fatal("uv を実行しました")
-				}
+			if tc.noUV {
 				return
 			}
-			want := append(strings.Fields(runner)[1:], filepath.Join(dir, "hooks/hooks.py"))
-			switch tc.mode {
-			case "banner":
-				want = append(want, "banner", dir)
-			case "tip":
-				want = append(want, "tip", "push", dir, tc.tip)
-			default:
-				want = append(want, tc.mode, "push")
-			}
+			want := append(strings.Fields(runner)[1:], "-IS", filepath.Join(dir, "hooks/hooks.py"), tc.mode)
 			got := strings.Split(strings.TrimSuffix(read(t, trace), "\x00"), "\x00")
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("argv = %q, want %q", got, want)
@@ -236,18 +247,11 @@ func TestHookLauncher(t *testing.T) {
 			if read(t, trace+".stdin") != "{\"fixture\":true}\n" {
 				t.Fatal("stdin が変わっています")
 			}
-			if tc.mode == "tip" && read(t, trace+".git") != "unset" {
-				t.Fatal("Git 環境が残っています")
+			if read(t, trace+".git") != "01" {
+				t.Fatal("git に渡す環境変数がありません")
 			}
 		})
 	}
-}
-
-func stringCode(code int) string {
-	if code == 17 {
-		return "17"
-	}
-	return "0"
 }
 
 // 固定した commit の実ソースを変換できるかを確かめる。CC_SECURITY_UPSTREAM_FIXTURE に取得済みのフォルダを渡すか、
