@@ -278,7 +278,7 @@ ruby = { version = "4.0.10", os = ["macos"] }
 
 # その他（1Password CLI は末尾の [tools."http:op"] を参照）
 "aqua:temporalio/cli" = "1.10.2"
-"aqua:jdx/usage" = { version = "7.6.0", lazy = true, lazy_bins = ["usage"] }
+"aqua:jdx/usage" = { version = "8.0.0", lazy = true, lazy_bins = ["usage"] }
 # Datadog の AI エージェント向け CLI コンパニオン
 "aqua:DataDog/pup" = "3.2.3"
 
