@@ -36,9 +36,11 @@ local mcpAllow = [
     pr: '',
     sessionUrl: false,
   },
-  // ツール出力・コマンド出力を省略せずフル表示する。表示が省略されて情報が欠けるのを避ける。
-  // thinking の常時フル表示設定は存在しない（transcript viewer の Ctrl+E で全表示は可能）。
-  verbose: true,
+  // ツール呼び出しは短い要約で表示し、入出力の全文は Ctrl+O（transcript mode）で見る。既定も false だが、
+  // どの settings にも無いと ~/.claude.json に残った古い値が使われるので明示する。
+  // viewMode: 'default' でも同じ表示になるが、/focus で選んだ表示を起動のたびに上書きするので使わない。
+  // ref: https://code.claude.com/docs/en/settings-reference#verbose
+  verbose: false,
   // fullscreen rendering（research preview）。classic renderer は再描画のたびに scrollback を
   // 破壊する既知バグがあり、上スクロールで表示が崩れるため fullscreen に切り替える。
   // 履歴検索は Ctrl+O（transcript mode）→ `[` で native scrollback に書き出して Cmd+F。
