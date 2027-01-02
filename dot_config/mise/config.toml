@@ -286,13 +286,13 @@ ruby = { version = "4.1.0", os = ["macos"] }
 # npm グローバルパッケージ
 # ============================================
 "aqua:anthropics/claude-code" = "2.1.358"
-"github:google-antigravity/antigravity-cli" = { version = "1.6.6", lazy = true, lazy_bins = ["antigravity"] } # agy: Gemini CLI の後継
+"github:google-antigravity/antigravity-cli" = { version = "1.6.7", lazy = true, lazy_bins = ["antigravity"] } # agy: Gemini CLI の後継
 "aqua:openai/codex" = { version = "0.180.0", lazy = true, lazy_bins = ["codex"] }
 # opencode は http backend で管理（末尾の [tools."http:opencode"] を参照）
 # Grok Build CLI (xAI) は http backend で管理（末尾の [tools."http:grok"] を参照）
 # Claude Code のハーネスを ChatGPT サブスクの Codex backend に向ける Anthropic 互換プロキシ。claudex から使う
-"github:router-for-me/CLIProxyAPI" = "v8.1.41"
-"npm:ccusage" = { version = "20.1.7", lazy = true, lazy_bins = ["ccusage"] }
+"github:router-for-me/CLIProxyAPI" = "v8.2.0"
+"npm:ccusage" = { version = "20.1.8", lazy = true, lazy_bins = ["ccusage"] }
 "npm:@typescript/native-preview" = { version = "7.0.0-dev.20260707.2", lazy = true, lazy_bins = ["tsgo"] }
 "npm:@fission-ai/openspec" = { version = "2.5.0", lazy = true, lazy_bins = ["openspec"] }
 "npm:defuddle" = { version = "0.19.13", lazy = true, lazy_bins = ["defuddle"] } # WebFetch の代替: URL 本文をモデル要約を挟まず clean な Markdown で取得
