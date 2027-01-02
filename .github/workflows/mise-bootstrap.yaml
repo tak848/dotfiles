@@ -37,7 +37,7 @@ jobs:
           echo "MISE_VERSION=${MISE_VERSION#v}" >> "$GITHUB_ENV"
 
       - name: Setup mise
-        uses: jdx/mise-action@v5.8.0
+        uses: jdx/mise-action@v5.9.0
         with:
           version: ${{ env.MISE_VERSION }}
           install: false
