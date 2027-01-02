@@ -3226,40 +3226,46 @@ url = "https://github.com/starship/starship/releases/download/v1.28.1/starship-x
 url_api = "https://api.github.com/repos/starship/starship/releases/assets/907013854"
 
 [[tools."aqua:tak848/ccgate"]]
-version = "0.11.1"
+version = "0.12.0"
 backend = "aqua:tak848/ccgate"
-specifiers = ["0.11.1"]
+specifiers = ["0.12.0"]
 unsupported_platforms = ["windows-x64"]
 
 [tools."aqua:tak848/ccgate"."platforms.linux-arm64"]
-checksum = "sha256:88cc13f1acac03f3b1fd2303964f0bc37d15fa5e7ae4aaac5b06b0f10d371341"
-url = "https://github.com/tak848/ccgate/releases/download/v0.11.1/ccgate-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/tak848/ccgate/releases/assets/683318062"
+checksum = "sha256:af6d6d4f8ae559a84850b352e99713443131159bfb3d11093fc9b7cfc5d3d2a8"
+checksum_source = "mise-versions"
+url = "https://github.com/tak848/ccgate/releases/download/v0.12.0/ccgate-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/tak848/ccgate/releases/assets/988487885"
 
 [tools."aqua:tak848/ccgate"."platforms.linux-arm64-musl"]
-checksum = "sha256:88cc13f1acac03f3b1fd2303964f0bc37d15fa5e7ae4aaac5b06b0f10d371341"
-url = "https://github.com/tak848/ccgate/releases/download/v0.11.1/ccgate-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/tak848/ccgate/releases/assets/683318062"
+checksum = "sha256:af6d6d4f8ae559a84850b352e99713443131159bfb3d11093fc9b7cfc5d3d2a8"
+checksum_source = "mise-versions"
+url = "https://github.com/tak848/ccgate/releases/download/v0.12.0/ccgate-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/tak848/ccgate/releases/assets/988487885"
 
 [tools."aqua:tak848/ccgate"."platforms.linux-x64"]
-checksum = "sha256:9220336e865dd84c55dfe51e11f69ad2faa151a04eabc18aeb71d16a3714fd9b"
-url = "https://github.com/tak848/ccgate/releases/download/v0.11.1/ccgate-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/tak848/ccgate/releases/assets/683318061"
+checksum = "sha256:b5c2c9737178d62272ed96882d96533a8b114ebe4f5d090a614a1dbad8b266a7"
+checksum_source = "mise-versions"
+url = "https://github.com/tak848/ccgate/releases/download/v0.12.0/ccgate-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/tak848/ccgate/releases/assets/988487887"
 
 [tools."aqua:tak848/ccgate"."platforms.linux-x64-musl"]
-checksum = "sha256:9220336e865dd84c55dfe51e11f69ad2faa151a04eabc18aeb71d16a3714fd9b"
-url = "https://github.com/tak848/ccgate/releases/download/v0.11.1/ccgate-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/tak848/ccgate/releases/assets/683318061"
+checksum = "sha256:b5c2c9737178d62272ed96882d96533a8b114ebe4f5d090a614a1dbad8b266a7"
+checksum_source = "mise-versions"
+url = "https://github.com/tak848/ccgate/releases/download/v0.12.0/ccgate-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/tak848/ccgate/releases/assets/988487887"
 
 [tools."aqua:tak848/ccgate"."platforms.macos-arm64"]
-checksum = "sha256:5e07fb3e7fa63470391cc70da804afca10dcb306ea80a70088ea620c5aab7e99"
-url = "https://github.com/tak848/ccgate/releases/download/v0.11.1/ccgate-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/tak848/ccgate/releases/assets/683318063"
+checksum = "sha256:17326f5ddd97449c4b9e0390fde07dae8b97b43a1c8abe6d8222a648a23fc24f"
+checksum_source = "mise-versions"
+url = "https://github.com/tak848/ccgate/releases/download/v0.12.0/ccgate-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/tak848/ccgate/releases/assets/988487880"
 
 [tools."aqua:tak848/ccgate"."platforms.macos-x64"]
-checksum = "sha256:e3e3f103bb8a8d4d3c593aea1bb33e4896ac458a42eeeaac3f4cfac25295ab71"
-url = "https://github.com/tak848/ccgate/releases/download/v0.11.1/ccgate-darwin-amd64.tar.gz"
-url_api = "https://api.github.com/repos/tak848/ccgate/releases/assets/683318074"
+checksum = "sha256:0eea76bd496c53b1d99f71288349dc6a691dd652bec3a3eed87bd6665a0eac88"
+checksum_source = "mise-versions"
+url = "https://github.com/tak848/ccgate/releases/download/v0.12.0/ccgate-darwin-amd64.tar.gz"
+url_api = "https://api.github.com/repos/tak848/ccgate/releases/assets/988488009"
 
 [[tools."aqua:tamasfe/taplo"]]
 version = "0.10.0"

@@ -258,7 +258,7 @@ ruby = { version = "4.1.0", os = ["macos"] }
 "aqua:grafana/jsonnet-language-server" = { version = "0.18.0", lazy = true, lazy_bins = ["jsonnet-language-server"] }
 
 # Claude Code permission gate
-"aqua:tak848/ccgate" = "0.11.1"
+"aqua:tak848/ccgate" = "0.12.0"
 
 # Claude Code セッション選択（claude --resume の fzf フロントエンド）
 "github:sorafujitani/ccsession" = { version = "v1.6.0", lazy = true, lazy_bins = ["ccsession"] }
